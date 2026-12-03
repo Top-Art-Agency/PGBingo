@@ -1,52 +1,64 @@
 rules_version = '2';
-// Reguły bezpieczeństwa dla Obrazkowego BINGO.
+// Reguły bezpieczeństwa dla Świątecznego BINGO.
 // E-mail organizatora: adam.j@topart.pl (ten sam co w js/config.js).
+// Gracze NIE logują się (limit Firebase: 100 nowych kont/h z jednego IP). Telefon ma tajny losowy token,
+// który jest nazwą jego dokumentu. Listy graczy nie da się pobrać, więc cudzych tokenów nie widać.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.email == 'adam.j@topart.pl'; }
+    function isAdmin() { return request.auth != null && request.auth.token.email == 'adam.j@topart.pl'; }
     function game() { return get(/databases/$(database)/documents/bingo/game).data; }
+    function okToken(t) { return t is string && t.size() >= 20 && t.size() <= 40; }
 
-    // stan gry: czytają wszyscy, zmienia tylko organizator
+    // stan gry i obrazki: czytają wszyscy, zmienia tylko organizator
     match /bingo/{doc} {
-      allow read: if signedIn();
+      allow read: if true;
       allow write: if isAdmin();
     }
-    // obrazki
     match /packs/{id} {
-      allow read: if signedIn();
+      allow read: if true;
       allow write: if isAdmin();
     }
     match /big/{id} {
-      allow read: if signedIn();
+      allow read: if true;
       allow write: if isAdmin();
     }
-    // miejsca (numery graczy): każde można zająć tylko raz
+
+    // miejsca (numery graczy): każde można zająć tylko raz; lista służy tylko do liczenia graczy
     match /slots/{id} {
-      allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
+      allow list: if true;
+      allow get, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['epoch', 'n'])
         && request.resource.data.epoch == game().epoch
         && request.resource.data.n is int
         && request.resource.data.n >= 1
         && request.resource.data.n <= game().maxPlayers
         && id == string(game().epoch) + '_' + string(request.resource.data.n);
-      allow delete: if isAdmin();
     }
-    // plansza gracza: tylko on sam
-    match /players/{uid} {
-      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      allow write: if signedIn() && request.auth.uid == uid;
+
+    // plansza gracza: dostęp tylko ze znajomością tajnego tokenu (nazwy dokumentu)
+    match /players/{token} {
+      allow get: if okToken(token) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if okToken(token)
+        && request.resource.data.keys().hasOnly(['epoch', 'n', 'name', 'gameId', 'card'])
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+        && (!('card' in request.resource.data) || (request.resource.data.card is list && request.resource.data.card.size() <= 36));
     }
-    // synchronizacja zegara
-    match /clocks/{uid} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
+
+    // synchronizacja zegara (gracze i organizator)
+    match /clocks/{id} {
+      allow get: if id.size() >= 20;
+      allow create, update: if id.size() >= 20
+        && request.resource.data.keys().hasOnly(['t'])
+        && request.resource.data.t == request.time;
     }
-    // zgłoszenia bingo: gracz tworzy raz, czyta i zatwierdza organizator
+
+    // zgłoszenia bingo: tworzy telefon (raz), czyta i zatwierdza organizator (TV/panel)
     match /claims/{id} {
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && id == request.resource.data.gameId + '_' + request.auth.uid;
+      allow create: if okToken(request.resource.data.token)
+        && id == request.resource.data.gameId + '_' + request.resource.data.token
+        && request.resource.data.ids is list && request.resource.data.ids.size() <= 6
+        && request.resource.data.line is list && request.resource.data.line.size() <= 6;
       allow read, delete: if isAdmin();
     }
   }

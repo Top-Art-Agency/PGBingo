@@ -146,15 +146,23 @@
       <ol class="win" id="winners"></ol>
       <div class="hint" id="noWin">Nobody yet.</div>
     </section>
+
+    <section>
+      <h2>Stress test</h2>
+      <div class="hint">Simulates many players scanning the code at the same moment, on your real Firebase. Run it before the event, not during a game. Afterwards all spots are freed.</div>
+      <div class="row" style="margin-top:12px"><input type="number" id="ltN" value="400" min="10" max="1000" style="width:110px;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px"><button id="ltRun">Run test</button></div>
+      <div class="hint" id="ltOut" style="margin-top:10px;white-space:pre-line"></div>
+    </section>
   </div>
 </main>
-<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v5 · Christmas · PL/EN · 4×4–6×6</div>
+<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v6 · Christmas · PL/EN · 4×4–6×6 · 400+</div>
 </div>
 
 <script type="module" src="./js/i18n.js"></script>
 <script type="module">
 import * as B from './js/backend.js';
-import { resizeImage, timeline } from './js/game.js';
+import { resizeImage, timeline, rid, makeCard, boardSize } from './js/game.js';
+import { lang } from './js/i18n.js';
 import qrcode from './js/qrcode.js';
 
 const $ = (id) => document.getElementById(id);
@@ -273,6 +281,37 @@ function renderImages() {
     d.append(pic, inp, del); box.appendChild(d);
   }
 }
+
+// test obciążenia: N wirtualnych graczy wchodzi jednocześnie
+const L2 = (pl, en) => (lang === 'pl' ? pl : en);
+$('ltRun').onclick = async () => {
+  const out = $('ltOut');
+  if (!G || G.status === 'running' || G.status === 'paused') { out.textContent = L2('Najpierw zakończ albo zatrzymaj grę.', 'End the game first.'); return; }
+  if (G.order.length < boardSize(G) ** 2) { out.textContent = L2('Najpierw wgraj obrazki.', 'Upload pictures first.'); return; }
+  const n = Math.min(1000, Math.max(10, parseInt($('ltN').value, 10) || 400));
+  if (!confirm(L2(`Zasymulować wejście ${n} graczy naraz? Po teście wszystkie miejsca zostaną zwolnione, więc osoby, które już są w grze, dostaną nowe numery.`,
+                  `Simulate ${n} players joining at once? Afterwards all spots are freed, so anyone already in the game gets a new number.`))) return;
+  $('ltRun').disabled = true; out.textContent = L2('Trwa test…', 'Running…');
+  let epoch;
+  try { epoch = (await B.commands.kickAll()).epoch; } catch (e) { out.textContent = e.message; $('ltRun').disabled = false; return; } // czyste miejsca na test
+  const t0 = performance.now(), times = []; let ok = 0, full = 0, err = 0, firstErr = '';
+  await Promise.all(Array.from({ length: n }, async () => {
+    const s = performance.now();
+    try {
+      const slot = await B.takeSlot(epoch, G.maxPlayers);
+      if (!slot) { full++; return; }
+      await B.savePlayer('test' + rid(22), { epoch, n: slot, name: '', gameId: G.gameId, card: makeCard(G.order, boardSize(G)) });
+      ok++; times.push(performance.now() - s);
+    } catch (e) { err++; firstErr = firstErr || (e.code || e.message); }
+  }));
+  const total = (performance.now() - t0) / 1000;
+  times.sort((a, b) => a - b);
+  const med = times.length ? times[Math.floor(times.length / 2)] / 1000 : 0, max = times.length ? times[times.length - 1] / 1000 : 0;
+  let msg = L2(`Weszło: ${ok} · brak miejsca: ${full} · błędy: ${err}${firstErr ? ' (' + firstErr + ')' : ''}\nCałość: ${total.toFixed(1)} s · typowo: ${med.toFixed(1)} s · najdłużej: ${max.toFixed(1)} s`,
+               `Joined: ${ok} · no spot: ${full} · errors: ${err}${firstErr ? ' (' + firstErr + ')' : ''}\nTotal: ${total.toFixed(1)} s · typical: ${med.toFixed(1)} s · slowest: ${max.toFixed(1)} s`);
+  try { await B.commands.kickAll(); msg += L2('\nMiejsca zwolnione.', '\nSpots freed.'); } catch (e) { msg += '\n' + e.message; }
+  out.textContent = msg; $('ltRun').disabled = false;
+};
 
 // upload
 const drop = $('drop'), file = $('file');

@@ -63,6 +63,8 @@ const EXACT = {
   'Pause after each bingo': 'Pauza po każdym bingo', 'The draw stops when someone wins. Resume with the button.': 'Losowanie staje, gdy ktoś trafi. Wznawiasz przyciskiem.',
   'Card size': 'Rozmiar planszy', 'Number of pictures on each player\'s card. Can be changed only before the game starts.': 'Ile obrazków ma plansza każdego gracza. Można zmienić tylko przed startem gry.',
   'You can change the card size only before the game starts or after it ends.': 'Rozmiar planszy można zmienić tylko przed startem albo po zakończeniu gry.',
+  'Stress test': 'Test obciążenia', 'Run test': 'Uruchom test',
+  'Simulates many players scanning the code at the same moment, on your real Firebase. Run it before the event, not during a game. Afterwards all spots are freed.': 'Symuluje wielu graczy skanujących kod w tej samej chwili, na Twoim prawdziwym Firebase. Uruchom przed imprezą, nie w trakcie gry. Po teście wszystkie miejsca są zwalniane.',
   'Save settings': 'Zapisz ustawienia', 'Saved ✓': 'Zapisano ✓', 'caption (optional)': 'podpis (opcjonalnie)',
   'The caption is shown on the TV under the picture': 'Podpis pokazuje się na TV pod obrazkiem', 'Delete': 'Usuń',
   'First fill in js/config.js with your Firebase details (see README).': 'Najpierw uzupełnij plik js/config.js danymi z Firebase (instrukcja w README).',

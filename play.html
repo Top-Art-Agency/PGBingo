@@ -131,7 +131,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
 };
-let uid, G = null, P = null, thumbs = {}, thumbsVer = -1, marks = {}, pending = null, busy = false, bingoShownFor = null, joining = false;
+let uid, pub, G = null, P = null, thumbs = {}, thumbsVer = -1, marks = {}, pending = null, busy = false, bingoShownFor = null, joining = false;
 
 function message(t, txt) { $('msgTitle').textContent = t; $('msgText').textContent = txt; $('msgScreen').classList.add('on'); }
 function hideMessage() { $('msgScreen').classList.remove('on'); }
@@ -143,8 +143,7 @@ else boot().catch((e) => { console.error(e); message('Something went wrong', 'Re
 
 async function boot() {
   setHint('Connecting…', false);
-  const u = await B.ensureAnon();
-  uid = u.uid;
+  uid = B.playerToken(); pub = B.playerPub();
   await B.syncClock(uid);
   P = await B.getPlayer(uid);
   B.watchGame(onGame, () => setHint('No connection, retrying…', false));
@@ -164,7 +163,7 @@ async function ensureJoined() {
   try {
     const g = G;
     if (!P || P.epoch !== g.epoch) {
-      const n = await B.takeSlot(uid, g.epoch, g.maxPlayers);
+      const n = await B.takeSlot(g.epoch, g.maxPlayers);
       if (!n) { P = null; message('No free spots', 'All cards are taken. Ask the organizer to add more spots.'); return; }
       P = { epoch: g.epoch, n, name: (P && P.name) || '', gameId: null, card: [] };
       await B.savePlayer(uid, P);
@@ -182,7 +181,7 @@ async function ensureJoined() {
 let builtFor = null;
 function render() {
   if (!G || !P || !P.card || P.gameId !== G.gameId) return;
-  const me = G.winners.find((w) => w.uid === uid);
+  const me = G.winners.find((w) => w.pub === pub);
   $('tag').textContent = P.name ? P.name : 'Player #' + P.n;
   $('nameScreen').classList.toggle('on', G.requireName && !P.name);
 
@@ -219,6 +218,7 @@ function render() {
     d.classList.toggle('wrong', !!m && !m.valid);
     d.classList.toggle('win', line.has(+d.dataset.i));
   });
+  if (!claimed) $('bingo').classList.remove('on'); // nowa gra: zamknij BINGO z poprzedniej
   if (claimed && bingoShownFor !== G.gameId) { bingoShownFor = G.gameId; $('bingo').classList.add('on'); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); }
 }
 
@@ -243,7 +243,7 @@ $('confirm').onclick = async () => {
   if (line && !store.get('bingo_claim_' + G.gameId)) {
     store.set('bingo_claim_' + G.gameId, { line });
     busy = true;
-    try { await B.sendClaim({ uid, gameId: G.gameId, n: P.n, name: P.name || '', ids: line.map((c) => P.card[c]) }); }
+    try { await B.sendClaim({ token: uid, pub, gameId: G.gameId, n: P.n, name: P.name || '', line, ids: line.map((c) => P.card[c]) }); }
     catch (e) { toast('No connection, will resend your bingo'); setTimeout(resendClaim, 3000); }
     busy = false;
   }
@@ -251,7 +251,7 @@ $('confirm').onclick = async () => {
 };
 async function resendClaim() {
   const c = G && store.get('bingo_claim_' + G.gameId); if (!c) return;
-  try { await B.sendClaim({ uid, gameId: G.gameId, n: P.n, name: P.name || '', ids: c.line.map((x) => P.card[x]) }); }
+  try { await B.sendClaim({ token: uid, pub, gameId: G.gameId, n: P.n, name: P.name || '', line: c.line, ids: c.line.map((x) => P.card[x]) }); }
   catch (_) { setTimeout(resendClaim, 3000); }
 }
 $('bingoClose').onclick = () => $('bingo').classList.remove('on');

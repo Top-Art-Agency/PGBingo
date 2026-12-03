@@ -227,8 +227,8 @@ async function start(u) {
     if (g.packVersion !== thumbsVer) { thumbsVer = g.packVersion; thumbs = await B.loadThumbs(); }
     if (claimsFor !== g.gameId) { claimsOff && claimsOff(); claimsFor = g.gameId; claimsOff = B.watchClaims(g.gameId, B.processClaims); }
     // nowe bingo → komunikat (bez starych przy pierwszym wczytaniu)
-    if (first || !seenWinners || seenWinners.gid !== g.gameId) seenWinners = { gid: g.gameId, set: new Set(first ? g.winners.map((w) => w.uid) : []) };
-    for (const w of g.winners) if (!seenWinners.set.has(w.uid)) { seenWinners.set.add(w.uid); showBingo(w); }
+    if (first || !seenWinners || seenWinners.gid !== g.gameId) seenWinners = { gid: g.gameId, set: new Set(first ? g.winners.map((w) => w.pub) : []) };
+    for (const w of g.winners) if (!seenWinners.set.has(w.pub)) { seenWinners.set.add(w.pub); showBingo(w); }
     renderStatic();
   }, () => { $('status').textContent = 'No connection…'; });
   pollCount();

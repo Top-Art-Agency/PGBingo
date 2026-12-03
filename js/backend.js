@@ -1,7 +1,7 @@
 // Cała komunikacja z Firebase (Firestore + logowanie)
 import { firebaseConfig, adminEmail } from './config.js';
 import * as F from './firebase.js';
-import { rid, shuffle, timeline, drawnSet, boardSize } from './game.js';
+import { rid, shuffle, timeline, drawnSet, boardSize, lines } from './game.js';
 
 export const configured = !Object.values(firebaseConfig).some((v) => !v || String(v).includes('WKLEJ'));
 
@@ -24,11 +24,17 @@ export function currentUser() {
   if (!firstAuth) firstAuth = new Promise((res) => { const off = F.onAuthStateChanged(auth, (u) => { off(); res(u); }); });
   return firstAuth.then(() => auth.currentUser);
 }
-export async function ensureAnon() {
-  const u = await currentUser();
-  if (u) return u;
-  return (await F.signInAnonymously(auth)).user;
+// Gracze NIE logują się do Firebase (limit 100 nowych kont/h z jednego IP, a na imprezie wszyscy mają to samo Wi-Fi).
+// Telefon trzyma losowy, tajny token (id dokumentu gracza) i osobny publiczny identyfikator (widoczny na liście zwycięzców).
+function stored(key, len) {
+  let v = null;
+  try { v = localStorage.getItem(key); } catch (_) {}
+  if (!v || v.length < len) { v = rid(len); try { localStorage.setItem(key, v); } catch (_) {} }
+  return v;
 }
+let memToken = null, memPub = null;
+export const playerToken = () => (memToken = memToken || stored('bingo_pid', 24));
+export const playerPub = () => (memPub = memPub || stored('bingo_pub', 10));
 export const isAdmin = (u) => !!(u && !u.isAnonymous && u.email && u.email.toLowerCase() === adminEmail.toLowerCase());
 export async function adminLogin(email, pass) {
   const cred = await F.signInWithEmailAndPassword(auth, email.trim(), pass);
@@ -199,17 +205,24 @@ export const renameImage = (id, name) => mutateGame((g) => ({ images: g.images.m
 export const countPlayers = async (epoch) =>
   (await F.getCountFromServer(F.query(F.collection(db, 'slots'), F.where('epoch', '==', epoch)))).data().count;
 
-/** Zajmuje wolne miejsce (numer gracza). Zwraca numer albo null, gdy brak miejsc. */
-export async function takeSlot(uid, epoch, maxPlayers) {
-  let n = (await countPlayers(epoch)) + 1;
-  for (let tries = 0; n <= maxPlayers && tries < 80; tries++, n++) {
-    try {
-      await F.setDoc(F.doc(db, 'slots', `${epoch}_${n}`), { uid, epoch, n });
-      return n;
-    } catch (e) {
-      if (e.code !== 'permission-denied') throw e; // zajęte przez kogoś innego, próbujemy następny numer
-    }
+/** Zajmuje wolne miejsce (numer gracza). Zwraca numer albo null, gdy brak miejsc.
+ *  Numery losowane, żeby setki osób wchodzących naraz nie walczyły o ten sam numer. */
+export async function takeSlot(epoch, maxPlayers) {
+  let count = 0;
+  try { count = await countPlayers(epoch); } catch (_) {}
+  if (count >= maxPlayers) return null;
+  const tried = new Set();
+  const attempt = async (n) => {
+    tried.add(n);
+    try { await F.setDoc(F.doc(db, 'slots', `${epoch}_${n}`), { epoch, n }); return true; }
+    catch (e) { if (e.code !== 'permission-denied') throw e; return false; } // zajęte
+  };
+  for (let i = 0; i < 30; i++) {
+    const lo = Math.min(count + 1, maxPlayers);
+    const n = lo + Math.floor(Math.random() * (maxPlayers - lo + 1));
+    if (!tried.has(n) && await attempt(n)) return n;
   }
+  for (let n = 1; n <= maxPlayers; n++) if (!tried.has(n) && await attempt(n)) return n; // prawie komplet
   return null;
 }
 export const getPlayer = async (uid) => { const s = await F.getDoc(F.doc(db, 'players', uid)); return s.exists() ? s.data() : null; };
@@ -217,7 +230,7 @@ export const savePlayer = (uid, data) => F.setDoc(F.doc(db, 'players', uid), dat
 
 // ---------- bingo ----------
 export async function sendClaim(c) {
-  try { await F.setDoc(F.doc(db, 'claims', `${c.gameId}_${c.uid}`), { ...c, at: F.serverTimestamp() }); }
+  try { await F.setDoc(F.doc(db, 'claims', `${c.gameId}_${c.token}`), { ...c, at: F.serverTimestamp() }); }
   catch (e) { if (e.code !== 'permission-denied') throw e; } // już zgłoszone
 }
 export function watchClaims(gameId, cb) {
@@ -226,19 +239,31 @@ export function watchClaims(gameId, cb) {
   });
 }
 const handled = new Set();
-/** TV/panel zatwierdza zgłoszenia: sprawdza, czy obrazki z linii naprawdę już były */
+let lastClaims = [], retryTimer = null;
+/** TV/panel zatwierdza zgłoszenia: linia musi być na planszy gracza i wszystkie jej obrazki muszą już być wylosowane */
 export async function processClaims(claims) {
+  lastClaims = claims;
   for (const c of claims) {
-    const key = c.gameId + c.uid;
+    const key = c.gameId + c.token;
     if (handled.has(key)) continue;
     handled.add(key);
-    await mutateGame((g) => {
-      if (g.gameId !== c.gameId || g.winners.some((w) => w.uid === c.uid)) return null;
-      const drawn = drawnSet(g, timeline(g, now() + 1500));
-      if (!Array.isArray(c.ids) || c.ids.length !== boardSize(g) || !c.ids.every((id) => drawn.has(id))) return null;
-      const p = { winners: [...g.winners, { uid: c.uid, n: c.n, name: c.name || '', at: now() }] };
-      if (g.pauseOnBingo && g.status === 'running') Object.assign(p, { status: 'paused', pausedAt: now() });
-      return p;
-    }).catch((e) => { handled.delete(key); console.warn(e); });
+    try {
+      const p = await getPlayer(c.token);
+      await mutateGame((g) => {
+        const size = boardSize(g);
+        if (g.gameId !== c.gameId || g.winners.some((w) => w.pub === c.pub)) return null;
+        if (!Array.isArray(c.line) || !Array.isArray(c.ids) || c.ids.length !== size) return null;
+        if (!lines(size).some((l) => l.join() === c.line.join())) return null;
+        if (!p || p.gameId !== c.gameId || !c.line.every((cell, i) => p.card[cell] === c.ids[i])) return null;
+        const drawn = drawnSet(g, timeline(g, now() + 1500));
+        if (!c.ids.every((id) => drawn.has(id))) return null;
+        const patch = { winners: [...g.winners, { pub: c.pub, n: p.n, name: p.name || c.name || '', at: now() }] };
+        if (g.pauseOnBingo && g.status === 'running') Object.assign(patch, { status: 'paused', pausedAt: now() });
+        return patch;
+      });
+    } catch (e) {
+      console.warn(e); handled.delete(key); // np. kilka zgłoszeń naraz albo chwilowy brak sieci: spróbuj ponownie
+      clearTimeout(retryTimer); retryTimer = setTimeout(() => processClaims(lastClaims), 1500 + Math.random() * 2000);
+    }
   }
 }

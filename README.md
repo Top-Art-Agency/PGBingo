@@ -27,9 +27,7 @@ Jeśli w repo są pliki ze starej wersji (`server.js`, `package.json`, `package-
 
 1. Wejdź na https://console.firebase.google.com i kliknij **Utwórz projekt** (Google Analytics możesz wyłączyć).
 2. **Firestore Database** → **Utwórz bazę danych** → wersja **Standard** → lokalizacja np. `europe-central2 (Warszawa)` → tryb **produkcyjny**.
-3. **Authentication** → **Rozpocznij** → zakładka **Metoda logowania** → włącz:
-   - **Anonimowe** (dla graczy),
-   - **E-mail/hasło** (dla organizatora).
+3. **Authentication** → **Rozpocznij** → zakładka **Metoda logowania** → włącz **E-mail/hasło** (dla organizatora). Gracze się nie logują.
 4. **Authentication** → zakładka **Użytkownicy** → **Dodaj użytkownika**: Twój e-mail i hasło. Tym kontem będziesz logować się do panelu i na TV.
 5. **Ustawienia projektu** (zębatka) → **Twoje aplikacje** → ikona **`</>`** (aplikacja internetowa) → nadaj nazwę → **Zarejestruj**. Skopiuj pokazany obiekt `firebaseConfig`.
 
@@ -95,3 +93,14 @@ Po minucie strona będzie pod adresem `https://TWOJ-LOGIN.github.io/PGBingo/`.
 - Zaznaczenia są zapisane w telefonie gracza. Wyczyszczenie danych przeglądarki je usuwa.
 - Gra jest zabezpieczona przed przypadkowym klikaniem i zgadywaniem, ale nie przed kimś, kto zna się na narzędziach programisty w przeglądarce. Na imprezę to wystarcza.
 - Strony nie działają po otwarciu pliku z dysku (dwuklik na `tv.html`). Muszą być otwarte z adresu GitHub Pages.
+
+## Przed imprezą: lista kontrolna (400 osób)
+
+1. **Plan Blaze w Firebase z alertem budżetu.** Darmowy plan to 50 000 odczytów i 20 000 zapisów dziennie. Jedna gra na 400 osób zużywa ok. 15–25 tys. odczytów, a próby i test obciążenia też się liczą. Po przekroczeniu limitu w darmowym planie baza przestaje odpowiadać i gra staje. W planie Blaze ten sam darmowy limit dalej obowiązuje, a nadwyżka kosztuje grosze. Ustaw alert budżetu, np. 5 zł.
+2. **Limity liczą się od ok. 9:00 polskiego czasu** (północ czasu pacyficznego). Duże testy rób dzień wcześniej.
+3. **Test obciążenia** w panelu (sekcja „Test obciążenia”): symuluje 400 wejść naraz na prawdziwym Firebase i pokazuje czasy. Po teście miejsca są zwalniane.
+4. **Próba z ludźmi**: 10–20 telefonów, cała gra od skanu do bingo, najlepiej na sali i w tej samej sieci co na imprezie.
+5. **Miejsca z zapasem**: ustaw 450 dla 400 osób (ktoś otworzy kod w innej przeglądarce i zajmie drugie miejsce).
+6. **Sieć**: telefon przy wejściu pobiera ok. 1–1,5 MB. Najpewniej na internecie komórkowym albo na mocnym Wi-Fi dla gości.
+7. **TV i panel na dwóch różnych urządzeniach**, oba zalogowane. Oba potrafią zatwierdzać bingo, więc jedno może zastąpić drugie. Wyłącz usypianie ekranu, podłącz zasilanie, a laptop przy TV najlepiej po kablu.
+8. **Reguły**: po każdej zmianie pliku `firestore.rules` wklej go ponownie w Firebase → Firestore → Reguły → Opublikuj.
