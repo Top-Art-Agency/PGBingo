@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo · ekran TV</title>
+<style>
+  :root {
+    --bg: #12112a; --panel: #1d1b3f; --line: #2e2b5c; --ink: #f6f3ff; --muted: #a9a3d6;
+    --hot: #ff4f8b; --sun: #ffc93c; --mint: #3ee6b4;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(1200px 800px at 20% 10%, #2a2366 0%, var(--bg) 60%);
+    color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .wrap { display: grid; grid-template-columns: 1fr 30vw; gap: 3vw; height: 100vh; padding: 4vh 3vw; }
+  .stage { display: flex; flex-direction: column; min-height: 0; }
+  .brand { font-weight: 900; font-size: 4.2vh; letter-spacing: .02em; display: flex; align-items: center; gap: 1.2vh; }
+  .brand b { color: var(--sun); }
+  .status { margin-left: auto; font-size: 2.4vh; font-weight: 700; color: var(--muted); }
+  .status.live { color: var(--mint); }
+  .status.live::before { content: ""; display: inline-block; width: 1.4vh; height: 1.4vh; border-radius: 50%; background: var(--mint); margin-right: 1vh; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .imgbox { flex: 1; min-height: 0; margin-top: 3vh; display: grid; place-items: center; position: relative; }
+  .card {
+    height: 100%; aspect-ratio: 1; max-width: 100%; background: #fff; border-radius: 4vh; padding: 3vh;
+    box-shadow: 0 3vh 8vh rgba(0,0,0,.45), 0 0 0 1vh rgba(255,255,255,.06);
+    display: grid; place-items: center; position: relative; overflow: hidden;
+  }
+  .card img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .card.pop { animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.85) rotate(-2deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  .caption { text-align: center; font-size: 3.4vh; font-weight: 800; margin-top: 2vh; min-height: 4vh; }
+
+  .timer { height: 1.6vh; background: var(--line); border-radius: 1vh; overflow: hidden; margin-top: 2vh; }
+  .timer i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--sun), var(--hot)); transform-origin: left; }
+  .meta { display: flex; justify-content: space-between; margin-top: 1.2vh; font-size: 2.4vh; color: var(--muted); font-weight: 600; }
+  .meta b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  .side { display: flex; flex-direction: column; gap: 2.4vh; min-height: 0; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 2.4vh; padding: 2.4vh; }
+  .qr { text-align: center; }
+  .qr .code { background: #fff; border-radius: 1.6vh; padding: 1.2vh; width: 56%; margin: 0 auto; }
+  .qr .code img { width: 100%; display: block; }
+  .qr h3 { font-size: 2.8vh; margin-top: 1.6vh; }
+  .qr p { color: var(--muted); font-size: 2vh; margin-top: .6vh; }
+  .count { display: flex; align-items: baseline; gap: 1vh; justify-content: center; margin-top: 1.2vh; }
+  .count b { font-size: 4.4vh; color: var(--sun); font-variant-numeric: tabular-nums; }
+  .count span { color: var(--muted); font-size: 2.2vh; }
+
+  h4 { font-size: 2vh; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin-bottom: 1.4vh; }
+  .recent { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2vh; }
+  .recent div { aspect-ratio: 1; background: #fff; border-radius: 1.2vh; padding: .6vh; display: grid; place-items: center; }
+  .recent div:nth-child(n+4) { display: none; }
+  .recent img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .winners { flex: 1; min-height: 12vh; overflow: hidden; }
+  .winners ol { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 1vh; }
+  .winners li { font-size: 2.6vh; font-weight: 700; display: flex; gap: 1.2vh; align-items: center; }
+  .winners li em { font-style: normal; background: var(--hot); color: #fff; border-radius: 1vh; padding: .2vh 1vh; font-size: 2vh; }
+  .empty { color: var(--muted); font-size: 2.2vh; }
+
+  /* ekran startowy / koniec */
+  .center { position: fixed; inset: 0; display: none; place-items: center; text-align: center; background: inherit; z-index: 5; }
+  .center.on { display: grid; }
+  .center h1 { font-size: 11vh; font-weight: 900; line-height: 1; }
+  .center h1 b { color: var(--sun); }
+  .center p { font-size: 3.4vh; color: var(--muted); margin-top: 2vh; }
+  .center .bigqr { background: #fff; border-radius: 3vh; padding: 2.4vh; width: 46vh; margin: 4vh auto 0; }
+  .center .bigqr img { width: 100%; display: block; }
+  .center .url { font-size: 2.6vh; margin-top: 2vh; font-weight: 700; }
+  .center .count b { font-size: 6vh; }
+  .center .count span { font-size: 3vh; }
+  .center ol { list-style: none; padding: 0; margin-top: 4vh; font-size: 4vh; font-weight: 800; }
+  .center ol li { margin: 1vh 0; }
+
+  /* BINGO */
+  .bingo { position: fixed; inset: 0; z-index: 10; display: none; place-items: center; text-align: center;
+    background: radial-gradient(circle at center, rgba(255,79,139,.96), rgba(70,20,120,.97)); }
+  .bingo.on { display: grid; animation: fadein .3s; }
+  @keyframes fadein { from { opacity: 0; } }
+  .bingo h1 { font-size: 26vh; font-weight: 900; line-height: .9; color: var(--sun);
+    text-shadow: 0 1.5vh 0 rgba(0,0,0,.25); animation: bounce .8s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bounce { from { transform: scale(.2); } }
+  .bingo p { font-size: 4.2vh; margin-top: 3vh; font-weight: 700; }
+  .bingo .who { font-size: 8vh; font-weight: 900; margin-top: 1vh; }
+  .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 11; }
+  .paused-tag { position: absolute; top: 2vh; left: 50%; transform: translateX(-50%); background: var(--sun); color: #222; font-weight: 900; padding: .8vh 2.4vh; border-radius: 3vh; font-size: 2.6vh; display: none; z-index: 2; }
+  .paused-tag.on { display: block; }
+  .fs { position: fixed; right: 1.5vh; top: 1.5vh; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 1vh; padding: .6vh 1.2vh; font-size: 1.6vh; cursor: pointer; opacity: .5; z-index: 20; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="stage">
+    <div class="brand">🎱 <span>Obrazkowe <b>BINGO</b></span><span class="status" id="status">Łączenie…</span></div>
+    <div class="imgbox">
+      <div class="paused-tag" id="pausedTag">PAUZA</div>
+      <div class="card" id="card"><img id="current" alt=""></div>
+    </div>
+    <div class="caption" id="caption"></div>
+    <div class="timer"><i id="bar"></i></div>
+    <div class="meta"><span>Szukaj tego obrazka na swojej planszy</span><span>Obrazek <b id="idx">0</b> / <b id="tot">0</b></span></div>
+  </section>
+  <aside class="side">
+    <div class="box qr">
+      <div class="code"><div class="qrimg"></div></div>
+      <h3>Zeskanuj i graj</h3>
+      <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> graczy</span></div>
+    </div>
+    <div class="box">
+      <h4>Poprzednie</h4>
+      <div class="recent" id="recent"></div>
+    </div>
+    <div class="box winners">
+      <h4>Bingo!</h4>
+      <ol id="winners"></ol>
+    </div>
+  </aside>
+</div>
+
+<div class="center" id="idle">
+  <div>
+    <h1>Obrazkowe <b>BINGO</b></h1>
+    <p>Zeskanuj kod telefonem, żeby dostać swoją planszę</p>
+    <div class="bigqr"><div class="qrimg"></div></div>
+    <div class="url" id="url"></div>
+    <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> graczy gotowych</span></div>
+  </div>
+</div>
+
+<div class="center" id="done">
+  <div>
+    <h1>Koniec <b>gry</b></h1>
+    <p id="doneSub">Dziękujemy za wspólną zabawę!</p>
+    <ol id="doneWinners"></ol>
+  </div>
+</div>
+
+<div class="bingo" id="bingo">
+  <div>
+    <h1>BINGO!</h1>
+    <p>Mamy trafienie!</p>
+    <div class="who" id="who"></div>
+  </div>
+</div>
+<canvas class="confetti" id="confetti"></canvas>
+<button class="fs" onclick="document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()">Pełny ekran</button>
+
+<div class="gate" id="gate">
+  <form id="loginForm">
+    <h2>🎱 Ekran TV</h2>
+    <p>Zaloguj się kontem organizatora. TV pilnuje losowania i sprawdza zgłoszenia bingo.</p>
+    <input type="email" id="email" placeholder="E-mail organizatora" autocomplete="username" required>
+    <input type="password" id="pass" placeholder="Hasło" autocomplete="current-password" required>
+    <button>Zaloguj</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</div>
+<style>
+  .gate { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: none; place-items: center; text-align: center; padding: 24px; }
+  .gate.on { display: grid; }
+  .gate form { width: min(420px, 90vw); }
+  .gate h2 { font-size: 32px; } .gate p { color: var(--muted); margin: 10px 0 18px; line-height: 1.4; }
+  .gate input { width: 100%; font: inherit; font-size: 17px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); margin-bottom: 10px; }
+  .gate button { width: 100%; font: inherit; font-weight: 800; font-size: 17px; padding: 13px; border: 0; border-radius: 10px; background: var(--hot); color: #fff; cursor: pointer; }
+  .gate .err { color: #ff8a8a; margin-top: 12px; min-height: 20px; }
+  .qrimg svg { width: 100%; height: auto; display: block; }
+</style>
+
+<script type="module">
+import * as B from './js/backend.js';
+import { timeline } from './js/game.js';
+import qrcode from './js/qrcode.js';
+
+const $ = (id) => document.getElementById(id);
+let G = null, thumbs = {}, thumbsVer = -1, lastCurrent, seenWinners = null, claimsOff = null, claimsFor = null, lastFinishTry = 0;
+
+const joinUrl = new URL('play.html', location.href.split(/[?#]/)[0]).href;
+(function drawQR() {
+  const qr = qrcode(0, 'M'); qr.addData(joinUrl); qr.make();
+  document.querySelectorAll('.qrimg').forEach((el) => { el.innerHTML = qr.createSvgTag(8, 2); });
+  $('url').textContent = joinUrl.replace(/^https?:\/\//, '');
+})();
+
+if (!B.configured) {
+  $('gate').classList.add('on');
+  $('gate').innerHTML = '<div><h2>Brak konfiguracji</h2><p>Uzupełnij plik js/config.js danymi z Firebase (instrukcja w README).</p></div>';
+} else {
+  B.currentUser().then((u) => (B.isAdmin(u) ? start(u) : $('gate').classList.add('on')));
+}
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault(); $('loginErr').textContent = '';
+  try { const u = await B.adminLogin($('email').value, $('pass').value); $('gate').classList.remove('on'); start(u); }
+  catch (err) { $('loginErr').textContent = err.code ? 'Złe dane logowania.' : err.message; }
+};
+
+async function start(u) {
+  $('status').textContent = 'Łączenie…';
+  await B.syncClock(u.uid);
+  await B.initGameIfMissing();
+  B.watchGame(async (g) => {
+    if (!g) return;
+    const first = !G; G = g;
+    if (g.packVersion !== thumbsVer) { thumbsVer = g.packVersion; thumbs = await B.loadThumbs(); }
+    if (claimsFor !== g.gameId) { claimsOff && claimsOff(); claimsFor = g.gameId; claimsOff = B.watchClaims(g.gameId, B.processClaims); }
+    // nowe bingo → komunikat (bez starych przy pierwszym wczytaniu)
+    if (first || !seenWinners || seenWinners.gid !== g.gameId) seenWinners = { gid: g.gameId, set: new Set(first ? g.winners.map((w) => w.uid) : []) };
+    for (const w of g.winners) if (!seenWinners.set.has(w.uid)) { seenWinners.set.add(w.uid); showBingo(w); }
+    renderStatic();
+  }, () => { $('status').textContent = 'Brak połączenia…'; });
+  pollCount();
+  requestAnimationFrame(tick);
+}
+
+async function pollCount() {
+  try { if (G) setCount(await B.countPlayers(G.epoch), G.maxPlayers); } catch (_) {}
+  setTimeout(pollCount, 5000);
+}
+function setCount(n, max) {
+  document.querySelectorAll('.pc').forEach((e) => (e.textContent = n));
+  document.querySelectorAll('.pm').forEach((e) => (e.textContent = max));
+}
+const winnerLabel = (w) => w.name || 'Gracz nr ' + w.n;
+
+function renderStatic() {
+  const g = G;
+  $('idle').classList.toggle('on', g.status === 'idle');
+  $('done').classList.toggle('on', g.status === 'finished');
+  $('pausedTag').classList.toggle('on', g.status === 'paused');
+  const st = $('status');
+  st.className = 'status' + (g.status === 'running' ? ' live' : '');
+  st.textContent = { idle: 'Czekamy na start', running: 'Na żywo', paused: 'Pauza', finished: 'Koniec' }[g.status];
+  $('tot').textContent = g.order.length;
+  const list = (el, items) => {
+    el.innerHTML = '';
+    items.forEach((w, i) => { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = '#' + (i + 1); li.append(em, document.createTextNode(winnerLabel(w))); el.appendChild(li); });
+  };
+  list($('winners'), g.winners.slice(-8));
+  if (!g.winners.length) $('winners').innerHTML = '<span class="empty">Jeszcze nikt</span>';
+  list($('doneWinners'), g.winners);
+  $('doneSub').textContent = g.winners.length ? 'Zwycięzcy:' : 'Dziękujemy za wspólną zabawę!';
+}
+
+let lastIndex = null;
+function tick() {
+  if (G) {
+    const tl = timeline(G, B.now());
+    if (tl.current !== lastCurrent) {
+      lastCurrent = tl.current;
+      const img = $('current'), id = tl.current;
+      if (!id) { img.style.visibility = 'hidden'; $('caption').textContent = ''; }
+      else {
+        img.src = thumbs[id] || ''; img.style.visibility = 'visible'; // od razu miniatura, potem ostra wersja
+        B.getBig(id).then((d) => { if (d && lastCurrent === id) img.src = d; });
+        const next = G.order[tl.index + 1]; if (next) B.getBig(next);
+        const meta = G.images.find((i) => i.id === id); $('caption').textContent = meta ? meta.name : '';
+        const c = $('card'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+      }
+    }
+    if (tl.index !== lastIndex) {
+      lastIndex = tl.index;
+      $('idx').textContent = Math.max(0, tl.index + 1);
+      const rec = $('recent'); rec.innerHTML = '';
+      const prev = tl.index > 0 ? G.order.slice(Math.max(0, tl.index - 3), tl.index).reverse() : [];
+      for (const id of prev) { const d = document.createElement('div'); const im = new Image(); im.src = thumbs[id] || ''; d.appendChild(im); rec.appendChild(d); }
+      if (!prev.length) rec.innerHTML = '<span class="empty">Jeszcze nic</span>';
+    }
+    const frac = G.status === 'running' || G.status === 'paused' ? tl.remaining / G.intervalMs : 0;
+    $('bar').style.transform = `scaleX(${Math.min(1, Math.max(0, frac))})`;
+    if (tl.over && G.status === 'running' && Date.now() - lastFinishTry > 3000) { lastFinishTry = Date.now(); B.autoFinish(G); }
+  }
+  requestAnimationFrame(tick);
+}
+
+// BINGO + konfetti
+const queue = []; let showing = false;
+function showBingo(w) { queue.push(w); if (!showing) nextBingo(); }
+function nextBingo() {
+  const w = queue.shift();
+  if (!w) { showing = false; $('bingo').classList.remove('on'); return; }
+  showing = true;
+  $('who').textContent = winnerLabel(w);
+  $('bingo').classList.add('on');
+  confetti();
+  setTimeout(nextBingo, 7000);
+}
+window.showBingo = showBingo;
+function confetti() {
+  const cv = $('confetti'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const colors = ['#ffc93c', '#3ee6b4', '#ff4f8b', '#7aa7ff', '#fff'];
+  const ps = Array.from({ length: 220 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height, r: 6 + Math.random() * 8, c: colors[Math.random() * 5 | 0], vy: 3 + Math.random() * 5, vx: -2 + Math.random() * 4, a: Math.random() * 6, va: -.2 + Math.random() * .4 }));
+  const t0 = performance.now();
+  (function frame(t) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const p of ps) { p.y += p.vy; p.x += p.vx; p.a += p.va; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); ctx.restore(); }
+    if (t - t0 < 6000) requestAnimationFrame(frame); else ctx.clearRect(0, 0, cv.width, cv.height);
+  })(t0);
+}
+</script>
+</body>
+</html>

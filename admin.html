@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo · panel</title>
+<style>
+  :root { --bg: #f5f4fb; --card: #fff; --line: #e4e1f2; --ink: #1c1a33; --muted: #6d6890; --hot: #e8336f; --ok: #12a97c; --warn: #d98a00; --accent: #4a3aff; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--ink); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 18px; }
+  header a { color: #cfc9ff; font-size: 14px; text-decoration: none; }
+  header a:hover { text-decoration: underline; }
+  header .sp { margin-left: auto; display: flex; gap: 18px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 1fr 340px; gap: 20px; align-items: start; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  section + section { margin-top: 20px; }
+  h2 { font-size: 16px; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  h2 small { font-weight: 500; color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; font-weight: 700; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 10px 16px; cursor: pointer; }
+  button:hover { border-color: #c9c3ea; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--hot); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .status { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 12px; }
+  .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 13px; font-weight: 700; background: var(--bg); }
+  .pill.running { background: #dcf7ee; color: var(--ok); } .pill.paused { background: #fff1d6; color: var(--warn); }
+  .msg { margin-top: 12px; font-size: 14px; color: var(--hot); min-height: 20px; }
+  .drop { border: 2px dashed #cfc9ea; border-radius: 12px; padding: 26px; text-align: center; color: var(--muted); cursor: pointer; transition: .15s; }
+  .drop.over { border-color: var(--accent); background: #f0eeff; color: var(--accent); }
+  .drop b { color: var(--ink); }
+  .imgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 16px; }
+  .img { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; position: relative; background: #fff; }
+  .img .pic { aspect-ratio: 1; display: grid; place-items: center; padding: 6px; }
+  .img img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .img input { width: 100%; border: 0; border-top: 1px solid var(--line); padding: 6px 8px; font: inherit; font-size: 12px; }
+  .img .del { position: absolute; top: 4px; right: 4px; padding: 2px 8px; font-size: 13px; border-radius: 8px; opacity: 0; }
+  .img:hover .del { opacity: 1; }
+  .warnbox { background: #fff6e2; border: 1px solid #f3dca8; color: #7a5200; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
+  label.f { display: block; margin-bottom: 14px; font-size: 14px; font-weight: 600; }
+  label.f input[type=number], label.f input[type=text] { display: block; width: 100%; margin-top: 6px; font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  label.c { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; font-size: 14px; cursor: pointer; }
+  label.c input { margin-top: 3px; width: 18px; height: 18px; }
+  label.c span small { display: block; color: var(--muted); font-weight: 400; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 4px; font-weight: 400; }
+  .qr { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; width: 160px; }
+  .qr svg { width: 100%; height: auto; display: block; }
+  .links a { display: block; color: var(--accent); word-break: break-all; margin: 4px 0; }
+  ol.win { padding-left: 22px; } ol.win li { margin: 4px 0; }
+  #login { max-width: 360px; margin: 12vh auto; }
+  #login input { width: 100%; font: inherit; padding: 11px; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; }
+  #login button { width: 100%; }
+  #app { display: none; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .status { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<section id="login">
+  <h2>🎱 Panel Bingo</h2>
+  <form id="loginForm">
+    <input type="email" id="email" placeholder="E-mail organizatora" autocomplete="username" autofocus>
+    <input type="password" id="pass" placeholder="Hasło" autocomplete="current-password">
+    <button class="primary">Zaloguj</button>
+    <div class="msg" id="loginMsg"></div>
+  </form>
+</section>
+
+<div id="app">
+<header>
+  <h1>🎱 Panel Bingo</h1>
+  <div class="sp"><a href="tv.html" target="_blank">Otwórz ekran TV ↗</a><a href="play.html" target="_blank">Podgląd telefonu ↗</a><a href="#" id="logout">Wyloguj</a></div>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Gra <span class="pill" id="pill">…</span></h2>
+      <div class="status">
+        <div class="stat"><b id="sPlayers">0</b><span>graczy / <span id="sMax">400</span></span></div>
+        <div class="stat"><b id="sDrawn">0 / 0</b><span>wylosowane obrazki</span></div>
+        <div class="stat"><b id="sImgs">0</b><span>obrazków w puli</span></div>
+        <div class="stat"><b id="sWin">0</b><span>bingo</span></div>
+      </div>
+      <div class="row">
+        <button class="primary" id="bStart">▶ Start</button>
+        <button id="bPause">⏸ Pauza</button>
+        <button class="primary" id="bResume">▶ Wznów</button>
+        <button id="bSkip">⏭ Następny obrazek</button>
+        <button id="bEnd" class="danger">■ Zakończ</button>
+        <button id="bNew">↻ Nowa gra (nowe plansze)</button>
+        <button id="bKick" class="danger">Zwolnij wszystkie miejsca</button>
+      </div>
+      <div class="msg" id="msg"></div>
+    </section>
+
+    <section>
+      <h2>Obrazki <small id="imgCount"></small></h2>
+      <div class="drop" id="drop">
+        <b>Przeciągnij tu obrazki</b> albo kliknij, żeby wybrać pliki<br>
+        <span class="hint">JPG, PNG, WEBP. Zostaną zmniejszone w przeglądarce, żeby szybko ładowały się na telefonach.</span>
+        <input type="file" id="file" accept="image/*" multiple hidden>
+      </div>
+      <div class="hint" id="upStatus" style="margin-top:8px"></div>
+      <div id="poolWarn"></div>
+      <div class="imgs" id="imgs"></div>
+    </section>
+  </div>
+
+  <div>
+    <section>
+      <h2>Dołączanie</h2>
+      <div class="row" style="align-items:flex-start">
+        <div class="qr" id="qr"></div>
+        <div class="links" style="flex:1;min-width:0">
+          <div class="hint">Kod QR prowadzi do:</div>
+          <a id="joinUrl" target="_blank"></a>
+          <div class="hint" style="margin-top:8px">Ten sam kod jest na ekranie TV. Możesz go też wydrukować.</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Ustawienia</h2>
+      <form id="settings">
+        <label class="f">Czas wyświetlania obrazka (sekundy)<input type="number" name="interval" min="3" max="120"></label>
+        <label class="f">Liczba miejsc (graczy)<input type="number" name="maxPlayers" min="1" max="2000"></label>
+        <label class="c"><input type="checkbox" name="requireName"><span>Wymagaj imienia i nazwiska<small>Gracz podaje je na telefonie, a przy bingo pokazują się na TV.</small></span></label>
+        <label class="c"><input type="checkbox" name="pauseOnBingo"><span>Pauza po każdym bingo<small>Losowanie staje, gdy ktoś trafi. Wznawiasz przyciskiem.</small></span></label>
+        <button class="primary">Zapisz ustawienia</button>
+        <span class="hint" id="setMsg"></span>
+      </form>
+    </section>
+
+    <section>
+      <h2>Bingo!</h2>
+      <ol class="win" id="winners"></ol>
+      <div class="hint" id="noWin">Jeszcze nikt.</div>
+    </section>
+  </div>
+</main>
+</div>
+
+<script type="module">
+import * as B from './js/backend.js';
+import { resizeImage, timeline } from './js/game.js';
+import qrcode from './js/qrcode.js';
+
+const $ = (id) => document.getElementById(id);
+let G = null, packs = {}, claimsOff = null, claimsFor = null, firstGame = true, lastFinishTry = 0;
+
+const joinUrl = new URL('play.html', location.href.split(/[?#]/)[0]).href;
+{ const qr = qrcode(0, 'M'); qr.addData(joinUrl); qr.make(); $('qr').innerHTML = qr.createSvgTag(6, 2); $('joinUrl').textContent = joinUrl; $('joinUrl').href = joinUrl; }
+
+if (!B.configured) { $('loginMsg').textContent = 'Najpierw uzupełnij plik js/config.js danymi z Firebase (instrukcja w README).'; $('loginForm').querySelector('button').disabled = true; }
+else B.currentUser().then((u) => B.isAdmin(u) && start(u));
+
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault(); $('loginMsg').textContent = '';
+  try { start(await B.adminLogin($('email').value, $('pass').value)); }
+  catch (err) { $('loginMsg').textContent = err.code ? 'Złe dane logowania.' : err.message; }
+};
+$('logout').onclick = async (e) => { e.preventDefault(); await B.logout(); location.reload(); };
+
+async function start(u) {
+  $('login').style.display = 'none'; $('app').style.display = 'block';
+  await B.syncClock(u.uid);
+  await B.initGameIfMissing();
+  B.watchGame((g) => {
+    if (!g) return; G = g;
+    if (claimsFor !== g.gameId) { claimsOff && claimsOff(); claimsFor = g.gameId; claimsOff = B.watchClaims(g.gameId, B.processClaims); }
+    renderGame(); renderImages();
+    if (firstGame) { firstGame = false; fillSettings(); }
+  });
+  B.watchPacks((p) => { packs = p; renderImages(); });
+  pollCount();
+  setInterval(tickStatus, 500);
+}
+
+async function pollCount() {
+  try { if (G) { $('sPlayers').textContent = await B.countPlayers(G.epoch); } } catch (_) {}
+  setTimeout(pollCount, 5000);
+}
+
+function cmd(name, confirmText) {
+  if (confirmText && !confirm(confirmText)) return;
+  $('msg').textContent = '';
+  B.commands[name]().catch((e) => { $('msg').textContent = e.message; });
+}
+$('bStart').onclick = () => cmd('start');
+$('bPause').onclick = () => cmd('pause');
+$('bResume').onclick = () => cmd('resume');
+$('bSkip').onclick = () => cmd('skip');
+$('bEnd').onclick = () => cmd('end', 'Zakończyć grę?');
+$('bNew').onclick = () => cmd('newGame', 'Nowa gra: każdy gracz dostanie nową planszę, zaznaczenia i lista bingo zostaną wyczyszczone. Kontynuować?');
+$('bKick').onclick = () => cmd('kickAll', 'Zwolnić wszystkie miejsca? Każdy dostanie nowy numer przy następnym wejściu.');
+
+const label = { idle: 'Czeka na start', running: 'Trwa', paused: 'Pauza', finished: 'Zakończona' };
+function tickStatus() {
+  if (!G) return;
+  const tl = timeline(G, B.now());
+  $('sDrawn').textContent = Math.max(0, tl.index + 1) + ' / ' + G.order.length;
+  if (tl.over && G.status === 'running' && Date.now() - lastFinishTry > 3000) { lastFinishTry = Date.now(); B.autoFinish(G); }
+}
+function renderGame() {
+  const g = G, s = g.status;
+  $('pill').textContent = label[s]; $('pill').className = 'pill ' + s;
+  $('sMax').textContent = g.maxPlayers;
+  $('sWin').textContent = g.winners.length;
+  $('sImgs').textContent = g.images.length;
+  $('bStart').disabled = !(s === 'idle' || s === 'finished');
+  $('bPause').disabled = s !== 'running';
+  $('bResume').disabled = s !== 'paused';
+  $('bSkip').disabled = s !== 'running';
+  $('bEnd').disabled = !(s === 'running' || s === 'paused');
+  $('bKick').disabled = s === 'running';
+  const ol = $('winners'); ol.innerHTML = '';
+  g.winners.forEach((w) => { const li = document.createElement('li'); li.textContent = (w.name || 'Gracz nr ' + w.n) + ' · ' + new Date(w.at).toLocaleTimeString('pl-PL'); ol.appendChild(li); });
+  $('noWin').style.display = g.winners.length ? 'none' : 'block';
+  tickStatus();
+}
+
+function fillSettings() {
+  const f = $('settings');
+  f.interval.value = Math.round(G.intervalMs / 1000); f.maxPlayers.value = G.maxPlayers;
+  f.requireName.checked = G.requireName; f.pauseOnBingo.checked = G.pauseOnBingo;
+}
+$('settings').onsubmit = (e) => {
+  e.preventDefault(); const f = e.target;
+  const s = {
+    intervalMs: Math.min(120, Math.max(3, parseInt(f.interval.value, 10) || 10)) * 1000,
+    maxPlayers: Math.min(2000, Math.max(1, parseInt(f.maxPlayers.value, 10) || 400)),
+    requireName: f.requireName.checked, pauseOnBingo: f.pauseOnBingo.checked,
+  };
+  B.commands.settings(s).then(() => { $('setMsg').textContent = ' Zapisano ✓'; setTimeout(() => ($('setMsg').textContent = ''), 2000); })
+    .catch((err) => { $('setMsg').textContent = ' ' + err.message; });
+};
+
+let renderedKey = '';
+function renderImages() {
+  if (!G) return;
+  const all = {}; Object.values(packs).forEach((p) => Object.assign(all, p));
+  const key = G.images.map((i) => i.id + ':' + i.name + ':' + (all[i.id] ? 1 : 0)).join('|');
+  const n = G.images.length;
+  $('imgCount').textContent = n + ' w puli';
+  let t = '';
+  if (n < 25) t = `Do gry potrzeba co najmniej 25 obrazków (plansza 5×5). Brakuje ${25 - n}.`;
+  else if (n < 40) t = `Masz ${n} obrazków. Przy tak małej puli plansze graczy będą bardzo podobne i bingo padnie szybko u wielu osób naraz. Lepiej 50–75.`;
+  if (G.status === 'running' || G.status === 'paused') t += (t ? ' ' : '') + 'Nowe obrazki wejdą do losowania dopiero po kliknięciu „Nowa gra”.';
+  $('poolWarn').innerHTML = t ? '<div class="warnbox"></div>' : ''; if (t) $('poolWarn').firstChild.textContent = t;
+  if (key === renderedKey) return; renderedKey = key;
+  const box = $('imgs'); box.innerHTML = '';
+  for (const im of G.images) {
+    const d = document.createElement('div'); d.className = 'img';
+    const pic = document.createElement('div'); pic.className = 'pic';
+    const i = new Image(); i.src = all[im.id] || ''; pic.appendChild(i);
+    const inp = document.createElement('input'); inp.value = im.name; inp.placeholder = 'podpis (opcjonalnie)'; inp.title = 'Podpis pokazuje się na TV pod obrazkiem';
+    inp.onchange = () => B.renameImage(im.id, inp.value);
+    const del = document.createElement('button'); del.className = 'del danger'; del.textContent = 'Usuń';
+    del.onclick = () => B.deleteImage(packs, im.id).catch((e) => alert(e.message));
+    d.append(pic, inp, del); box.appendChild(d);
+  }
+}
+
+// upload
+const drop = $('drop'), file = $('file');
+drop.onclick = () => file.click();
+file.onchange = () => uploadFiles(file.files);
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); uploadFiles(e.dataTransfer.files); };
+
+async function uploadFiles(list) {
+  const files = [...list].filter((f) => f.type.startsWith('image/'));
+  if (!files.length) return;
+  let done = 0; const failed = [];
+  for (const f of files) {
+    $('upStatus').textContent = `Wgrywanie… ${done} / ${files.length}`;
+    try {
+      const thumb = await resizeImage(f, 240, 0.75, 60000);
+      const big = await resizeImage(f, 1000, 0.82, 900000);
+      await B.addImage(packs, thumb, big);
+      done++;
+    } catch (e) { console.warn(e); failed.push(f.name); }
+  }
+  $('upStatus').textContent = `Dodano ${done} obrazków.` + (failed.length ? ` Nie udało się: ${failed.join(', ')}` : '');
+  file.value = '';
+}
+</script>
+</body>
+</html>

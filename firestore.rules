@@ -1,0 +1,53 @@
+rules_version = '2';
+// Reguły bezpieczeństwa dla Obrazkowego BINGO.
+// ZMIEŃ e-mail poniżej na e-mail konta organizatora (ten sam co w js/config.js).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'twoj@email.pl'; }
+    function game() { return get(/databases/$(database)/documents/bingo/game).data; }
+
+    // stan gry: czytają wszyscy, zmienia tylko organizator
+    match /bingo/{doc} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    // obrazki
+    match /packs/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    match /big/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+    // miejsca (numery graczy): każde można zająć tylko raz
+    match /slots/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.epoch == game().epoch
+        && request.resource.data.n is int
+        && request.resource.data.n >= 1
+        && request.resource.data.n <= game().maxPlayers
+        && id == string(game().epoch) + '_' + string(request.resource.data.n);
+      allow delete: if isAdmin();
+    }
+    // plansza gracza: tylko on sam
+    match /players/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+    // synchronizacja zegara
+    match /clocks/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+    // zgłoszenia bingo: gracz tworzy raz, czyta i zatwierdza organizator
+    match /claims/{id} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && id == request.resource.data.gameId + '_' + request.auth.uid;
+      allow read, delete: if isAdmin();
+    }
+  }
+}
