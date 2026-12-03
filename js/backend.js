@@ -32,7 +32,7 @@ export async function ensureAnon() {
 export const isAdmin = (u) => !!(u && !u.isAnonymous && u.email && u.email.toLowerCase() === adminEmail.toLowerCase());
 export async function adminLogin(email, pass) {
   const cred = await F.signInWithEmailAndPassword(auth, email.trim(), pass);
-  if (!isAdmin(cred.user)) { await F.signOut(auth); throw new Error('To konto nie jest kontem organizatora (sprawdź adminEmail w js/config.js).'); }
+  if (!isAdmin(cred.user)) { await F.signOut(auth); throw new Error('This is not the organizer account (check adminEmail in js/config.js).'); }
   return cred.user;
 }
 export const logout = () => F.signOut(auth);
@@ -81,36 +81,36 @@ function newGamePatch(g) {
 
 export const commands = {
   newGame: () => mutateGame((g) => {
-    if (g.images.length < 25) throw new Error(`Potrzeba co najmniej 25 obrazków (jest ${g.images.length}).`);
+    if (g.images.length < 25) throw new Error(`At least 25 pictures are needed (you have ${g.images.length}).`);
     return newGamePatch(g);
   }),
   start: () => mutateGame((g) => {
-    if (g.images.length < 25) throw new Error(`Potrzeba co najmniej 25 obrazków (jest ${g.images.length}).`);
+    if (g.images.length < 25) throw new Error(`At least 25 pictures are needed (you have ${g.images.length}).`);
     let p = {};
     if (g.status === 'finished' || !g.order.length) p = newGamePatch(g);
-    else if (g.status !== 'idle') throw new Error('Gra już trwa.');
+    else if (g.status !== 'idle') throw new Error('The game is already running.');
     return { ...p, status: 'running', startAt: now(), pausedAt: null };
   }),
   pause: () => mutateGame((g) => {
-    if (g.status !== 'running') throw new Error('Gra nie trwa.');
+    if (g.status !== 'running') throw new Error('The game is not running.');
     return { status: 'paused', pausedAt: now() };
   }),
   resume: () => mutateGame((g) => {
-    if (g.status !== 'paused') throw new Error('Gra nie jest wstrzymana.');
+    if (g.status !== 'paused') throw new Error('The game is not paused.');
     return { status: 'running', startAt: g.startAt + (now() - g.pausedAt), pausedAt: null };
   }),
   skip: () => mutateGame((g) => {
-    if (g.status !== 'running') throw new Error('Gra nie trwa.');
+    if (g.status !== 'running') throw new Error('The game is not running.');
     const tl = timeline(g, now());
     if (tl.over) return null;
     return { startAt: g.startAt - tl.remaining };
   }),
   end: () => mutateGame((g) => {
-    if (g.status !== 'running' && g.status !== 'paused') throw new Error('Gra nie trwa.');
+    if (g.status !== 'running' && g.status !== 'paused') throw new Error('The game is not running.');
     return { status: 'finished', finalIndex: timeline(g, now()).index };
   }),
   kickAll: () => mutateGame((g) => {
-    if (g.status === 'running') throw new Error('Najpierw wstrzymaj albo zakończ grę.');
+    if (g.status === 'running') throw new Error('Pause or end the game first.');
     return { epoch: (g.epoch || 1) + 1, winners: [] };
   }),
   settings: (s) => mutateGame((g) => {
@@ -173,7 +173,7 @@ export async function addImage(packs, thumb, big) {
 
 export async function deleteImage(packs, id) {
   await mutateGame((g) => {
-    if (g.status === 'running' || g.status === 'paused') throw new Error('Nie można usuwać obrazków w trakcie gry. Zakończ grę albo kliknij „Nowa gra”.');
+    if (g.status === 'running' || g.status === 'paused') throw new Error('You cannot delete pictures during a game. End the game or click “New game”.');
     const images = g.images.filter((i) => i.id !== id);
     const p = { images, packVersion: (g.packVersion || 0) + 1 };
     if (g.status === 'idle') Object.assign(p, newGamePatch({ ...g, images }));

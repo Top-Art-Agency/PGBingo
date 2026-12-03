@@ -67,14 +67,14 @@ export async function resizeImage(file, max, quality, maxBytes) {
     if (!maxBytes || url.length <= maxBytes) return url;
     scale *= 0.8; quality = Math.max(0.5, quality - 0.08);
   }
-  throw new Error('Obrazek jest za duży');
+  throw new Error('The picture is too large');
 }
 
 function loadBitmap(file) {
   return new Promise((res, rej) => {
     const img = new Image();
     img.onload = () => { res(img); URL.revokeObjectURL(img.src); };
-    img.onerror = () => rej(new Error('Nie da się odczytać pliku'));
+    img.onerror = () => rej(new Error('Cannot read the file'));
     img.src = URL.createObjectURL(file);
   });
 }
