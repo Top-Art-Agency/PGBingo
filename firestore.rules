@@ -1,10 +1,10 @@
 rules_version = '2';
 // Reguły bezpieczeństwa dla Obrazkowego BINGO.
-// ZMIEŃ e-mail poniżej na e-mail konta organizatora (ten sam co w js/config.js).
+// E-mail organizatora: adam.j@topart.pl (ten sam co w js/config.js).
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.email == 'twoj@email.pl'; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'adam.j@topart.pl'; }
     function game() { return get(/databases/$(database)/documents/bingo/game).data; }
 
     // stan gry: czytają wszyscy, zmienia tylko organizator

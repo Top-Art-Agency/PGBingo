@@ -1,24 +1,43 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Obrazkowe BINGO</title>
+<title>Christmas BINGO</title>
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #12112a; color: #f6f3ff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
+  .lights { position: fixed; top: 0; left: 0; right: 0; height: 4.2vh; min-height: 26px; display: flex; justify-content: space-around; pointer-events: none; z-index: 4;
+    background: radial-gradient(ellipse at 50% -30%, transparent 62%, #1f4a33 63%, #1f4a33 66%, transparent 67%) 0 0 / 92px 2.4vh repeat-x; }
+  .lights i { position: relative; width: max(9px, 1.1vh); height: max(14px, 1.7vh); margin-top: max(9px, 1.1vh); border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 1.4vh .3vh var(--c); animation: blink 1.4s ease-in-out infinite alternate; }
+  .lights i:nth-child(even) { margin-top: max(13px, 1.6vh); }
+  .lights i::before { content: ""; position: absolute; top: -4px; left: 50%; margin-left: -3px; width: 6px; height: 5px; border-radius: 2px; background: #2c3d33; }
+  @keyframes blink { to { opacity: .35; box-shadow: none; } }
+  .logo { border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px rgba(255,255,255,.25); background: #fff; }
+
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: radial-gradient(900px 600px at 30% 0%, #0f4590 0%, #071a36 65%); color: #fffaf0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; box-sizing: border-box; }
   h1 { font-size: 40px; margin: 0 0 8px; } h1 b { color: #ffc93c; }
   p { color: #a9a3d6; margin: 0 0 28px; }
   a { display: block; margin: 12px auto; max-width: 320px; padding: 16px; border-radius: 14px; background: #1d1b3f; border: 1px solid #2e2b5c; color: #f6f3ff; text-decoration: none; font-weight: 800; font-size: 18px; }
-  a.main { background: #ff4f8b; border-color: #ff4f8b; }
+  a.main { background: #e63946; border-color: #e63946; }
+  a { background: #0f2a52 !important; border-color: #1d3f70 !important; } a.main { background: #e63946 !important; border-color: #e63946 !important; }
+  h1 b { color: #f6c453 !important; } body > div { position: relative; z-index: 1; }
+
+  .langsw { display: inline-flex; border: 1px solid rgba(127,127,127,.5); border-radius: 8px; overflow: hidden; vertical-align: middle; }
+  .langsw button { background: transparent; border: 0; border-radius: 0; color: inherit; font: inherit; font-size: 12px; font-weight: 700; padding: 4px 9px; cursor: pointer; opacity: .65; margin: 0; width: auto; flex: none; }
+  .langsw button.on { background: rgba(127,127,127,.3); opacity: 1; }
 </style>
 </head>
-<body>
+<body data-snow="60">
+<div class="lights"></div>
 <div>
-  <h1>🎱 Obrazkowe <b>BINGO</b></h1>
-  <p>Wybierz ekran</p>
-  <a class="main" href="play.html">Graj (telefon)</a>
-  <a href="tv.html">Ekran TV</a>
-  <a href="admin.html">Panel organizatora</a>
+  <img class="logo" src="logo.jpg" alt="" style="width:96px;height:96px;margin-bottom:16px" onerror="this.remove()">
+  <h1>🎄 Christmas <b>BINGO</b></h1>
+  <p>Choose a screen</p>
+  <a class="main" href="play.html">Play (phone)</a>
+  <a href="tv.html">TV screen</a>
+  <a href="admin.html">Organizer panel</a>
+  <div style="margin-top:24px;color:#a9a3d6" data-langswitch></div>
 </div>
+<script type="module" src="./js/xmas.js"></script>
+<script type="module" src="./js/i18n.js"></script>
 </body>
 </html>

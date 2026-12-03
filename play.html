@@ -1,16 +1,18 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#12112a">
-<title>Moja plansza · Bingo</title>
+<meta name="theme-color" content="#071a36">
+<title>My card · Christmas BINGO</title>
 <style>
-  :root { --bg: #12112a; --panel: #1d1b3f; --line: #2e2b5c; --ink: #f6f3ff; --muted: #a9a3d6; --hot: #ff4f8b; --sun: #ffc93c; --mint: #3ee6b4; --bad: #ff5d5d; }
+  :root { --bg: #071a36; --panel: #0f2a52; --line: #1d3f70; --ink: #fffaf0; --muted: #b8c6e4; --hot: #e63946; --sun: #f6c453; --mint: #34c77b; --bad: #ff6b6b; }
+  body { background: radial-gradient(700px 500px at 20% 0%, #0f4590 0%, var(--bg) 65%) fixed; }
+  header, .hint, .grid, .legend, .langrow { position: relative; z-index: 1; }
   * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
   html, body { min-height: 100%; }
   body { background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    padding: max(14px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; }
+    padding: calc(max(14px, env(safe-area-inset-top)) + 22px) 12px max(16px, env(safe-area-inset-bottom)); user-select: none; -webkit-user-select: none; }
   header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   header h1 { font-size: 20px; font-weight: 900; }
   header h1 b { color: var(--sun); }
@@ -26,7 +28,11 @@
   .cell:active { transform: scale(.94); }
   .cell img { max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none; }
   .cell.marked::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; font-weight: 900; color: #fff;
-    background: rgba(62, 230, 180, .72); border-radius: 10px; }
+    background: rgba(52, 199, 123, .8); border-radius: 10px; }
+  .grid[data-size="4"] .cell.marked::after { font-size: 44px; }
+  .grid[data-size="6"] { gap: 5px; }
+  .grid[data-size="6"] .cell { border-radius: 8px; padding: 3px; }
+  .grid[data-size="6"] .cell.marked::after { font-size: 26px; border-radius: 8px; }
   .cell.wrong::after { content: "✕"; background: rgba(255, 93, 93, .72); }
   .cell.win { box-shadow: 0 0 0 3px var(--sun); }
   .cell.win::after { background: rgba(255, 201, 60, .78); }
@@ -52,39 +58,54 @@
   .screen input { width: 100%; max-width: 360px; font: inherit; font-size: 18px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); margin-top: 20px; }
   .screen button { width: 100%; max-width: 360px; margin-top: 12px; }
 
-  .bingo { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; text-align: center; background: radial-gradient(circle, rgba(255,79,139,.97), rgba(70,20,120,.98)); padding: 24px; }
+  .bingo { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; text-align: center; background: radial-gradient(circle, rgba(214,40,57,.97), rgba(8,58,38,.98)); padding: 24px; }
   .bingo.on { display: grid; }
   .bingo h1 { font-size: 80px; font-weight: 900; color: var(--sun); animation: bounce .8s cubic-bezier(.2,1.6,.4,1); text-shadow: 0 6px 0 rgba(0,0,0,.25); }
   @keyframes bounce { from { transform: scale(.2); } }
   .bingo p { font-size: 18px; margin-top: 10px; line-height: 1.4; }
   .bingo button { margin-top: 24px; max-width: 280px; width: 100%; background: #fff; color: #3a1360; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #000c; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; display: none; z-index: 50; }
+
+
+  .lights { position: fixed; top: 0; left: 0; right: 0; height: 4.2vh; min-height: 26px; display: flex; justify-content: space-around; pointer-events: none; z-index: 4;
+    background: radial-gradient(ellipse at 50% -30%, transparent 62%, #1f4a33 63%, #1f4a33 66%, transparent 67%) 0 0 / 92px 2.4vh repeat-x; }
+  .lights i { position: relative; width: max(9px, 1.1vh); height: max(14px, 1.7vh); margin-top: max(9px, 1.1vh); border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 1.4vh .3vh var(--c); animation: blink 1.4s ease-in-out infinite alternate; }
+  .lights i:nth-child(even) { margin-top: max(13px, 1.6vh); }
+  .lights i::before { content: ""; position: absolute; top: -4px; left: 50%; margin-left: -3px; width: 6px; height: 5px; border-radius: 2px; background: #2c3d33; }
+  @keyframes blink { to { opacity: .35; box-shadow: none; } }
+  .logo { border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px rgba(255,255,255,.25); background: #fff; }
+  .lights { height: 26px; }
+  .langsw { display: inline-flex; border: 1px solid rgba(127,127,127,.5); border-radius: 8px; overflow: hidden; vertical-align: middle; }
+  .langsw button { background: transparent; border: 0; border-radius: 0; color: inherit; font: inherit; font-size: 12px; font-weight: 700; padding: 4px 9px; cursor: pointer; opacity: .65; margin: 0; width: auto; flex: none; }
+  .langsw button.on { background: rgba(127,127,127,.3); opacity: 1; }
 </style>
 </head>
-<body>
+<body data-snow="40">
+<div class="lights"></div>
 <header>
-  <h1>🎱 <b>BINGO</b></h1>
+  <h1 style="display:flex;align-items:center;gap:8px"><img class="logo" src="logo.jpg" alt="" style="width:34px;height:34px" onerror="this.remove()">🎄 <b>BINGO</b></h1>
   <span class="tag" id="tag">…</span>
 </header>
-<div class="hint"><span class="dot" id="dot"></span><span id="hint">Łączenie…</span></div>
+<div class="hint"><span class="dot" id="dot"></span><span id="hint">Connecting…</span></div>
 <div class="grid" id="grid"></div>
-<div class="legend"><span class="ok">trafione</span><span class="no">pomyłka (zostaje)</span></div>
+<div class="legend"><span class="ok">correct</span><span class="no">mistake (stays)</span></div>
+<div class="langrow" style="text-align:center;margin-top:18px;color:var(--muted)"><span data-langswitch></span></div>
 
 <div class="sheet" id="sheet">
   <div class="inner">
     <div class="big"><img id="sheetImg" alt=""></div>
-    <h2>Zaznaczyć ten obrazek?</h2>
-    <p>Zaznaczenia nie da się cofnąć.</p>
-    <div class="btns"><button class="ghost" id="cancel">Anuluj</button><button class="primary" id="confirm">Zaznacz</button></div>
+    <h2>Mark this picture?</h2>
+    <p>A mark cannot be undone.</p>
+    <div class="btns"><button class="ghost" id="cancel">Cancel</button><button class="primary" id="confirm">Mark</button></div>
   </div>
 </div>
 
 <div class="screen" id="nameScreen">
   <form id="nameForm">
-    <h2>Jak się nazywasz?</h2>
-    <p>Imię i nazwisko pokaże się na ekranie, jeśli trafisz bingo.</p>
-    <input id="nameInput" maxlength="50" autocomplete="name" placeholder="Imię i nazwisko" required>
-    <button class="primary" type="submit">Dalej</button>
+    <h2>What is your name?</h2>
+    <p>Your full name will appear on the screen if you get bingo.</p>
+    <input id="nameInput" maxlength="50" autocomplete="name" placeholder="First and last name" required>
+    <button class="primary" type="submit">Continue</button>
   </form>
 </div>
 
@@ -93,15 +114,17 @@
 <div class="bingo" id="bingo">
   <div>
     <h1>BINGO!</h1>
-    <p id="bingoText">Masz 5 w linii! Twoje bingo widać na ekranie TV.</p>
-    <button id="bingoClose">Pokaż planszę</button>
+    <p id="bingoText">5 in a row! Your bingo is on the TV screen.</p>
+    <button id="bingoClose">Show my card</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>
 
+<script type="module" src="./js/xmas.js"></script>
+<script type="module" src="./js/i18n.js"></script>
 <script type="module">
 import * as B from './js/backend.js';
-import { makeCard, findLine, timeline } from './js/game.js';
+import { makeCard, findLine, timeline, boardSize } from './js/game.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -115,22 +138,22 @@ function hideMessage() { $('msgScreen').classList.remove('on'); }
 function setHint(html, live) { $('hint').innerHTML = html; $('dot').className = 'dot' + (live ? ' live' : ''); }
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(e._t); e._t = setTimeout(() => (e.style.display = 'none'), 2500); }
 
-if (!B.configured) message('Gra nie jest jeszcze skonfigurowana', 'Organizator musi uzupełnić plik js/config.js.');
-else boot().catch((e) => { console.error(e); message('Coś poszło nie tak', 'Odśwież stronę. Jeśli to nie pomoże, sprawdź internet.'); });
+if (!B.configured) message('The game is not set up yet', 'The organizer needs to fill in js/config.js.');
+else boot().catch((e) => { console.error(e); message('Something went wrong', 'Refresh the page. If that does not help, check your internet connection.'); });
 
 async function boot() {
-  setHint('Łączenie…', false);
+  setHint('Connecting…', false);
   const u = await B.ensureAnon();
   uid = u.uid;
   await B.syncClock(uid);
   P = await B.getPlayer(uid);
-  B.watchGame(onGame, () => setHint('Brak połączenia, próbuję ponownie…', false));
-  setInterval(render, 1000); // żeby podpowiedź „gra trwa” zmieniała się sama
+  B.watchGame(onGame, () => setHint('No connection, retrying…', false));
+  setInterval(render, 1000); // keeps the hint up to date
 }
 
 async function onGame(g) {
   G = g;
-  if (!g || g.order.length < 25) { message('Jeszcze chwila', 'Organizator przygotowuje grę. Strona sama się odświeży.'); return; }
+  if (!g || g.order.length < boardSize(g) ** 2) { message('Just a moment', 'The organizer is preparing the game. This page will update by itself.'); return; }
   if (g.packVersion !== thumbsVer) { thumbsVer = g.packVersion; thumbs = await B.loadThumbs(); }
   await ensureJoined();
   render();
@@ -142,12 +165,13 @@ async function ensureJoined() {
     const g = G;
     if (!P || P.epoch !== g.epoch) {
       const n = await B.takeSlot(uid, g.epoch, g.maxPlayers);
-      if (!n) { P = null; message('Brak wolnych miejsc', 'Wszystkie plansze są zajęte. Poproś organizatora o więcej miejsc.'); return; }
+      if (!n) { P = null; message('No free spots', 'All cards are taken. Ask the organizer to add more spots.'); return; }
       P = { epoch: g.epoch, n, name: (P && P.name) || '', gameId: null, card: [] };
       await B.savePlayer(uid, P);
     }
-    if (P.gameId !== g.gameId || !P.card || P.card.length !== 25) {
-      P.gameId = g.gameId; P.card = makeCard(g.order);
+    const n = boardSize(g) ** 2;
+    if (P.gameId !== g.gameId || !P.card || P.card.length !== n) {
+      P.gameId = g.gameId; P.card = makeCard(g.order, boardSize(g));
       await B.savePlayer(uid, { gameId: P.gameId, card: P.card });
     }
     hideMessage();
@@ -159,24 +183,28 @@ let builtFor = null;
 function render() {
   if (!G || !P || !P.card || P.gameId !== G.gameId) return;
   const me = G.winners.find((w) => w.uid === uid);
-  $('tag').textContent = P.name ? P.name : 'Gracz nr ' + P.n;
+  $('tag').textContent = P.name ? P.name : 'Player #' + P.n;
   $('nameScreen').classList.toggle('on', G.requireName && !P.name);
 
   const tl = timeline(G, B.now());
   const claimed = store.get('bingo_claim_' + G.gameId);
   const hints = {
-    idle: ['Gra jeszcze się nie zaczęła. <b>Patrz na ekran TV.</b>', false],
-    running: ['Na TV jest obrazek? <b>Znajdź go i dotknij.</b>', true],
-    paused: ['Gra wstrzymana. Możesz zaznaczać, co już było.', false],
-    finished: ['Koniec gry. Dzięki za zabawę!', false],
+    idle: ['The game has not started yet. <b>Watch the TV screen.</b>', false],
+    running: ['See the picture on TV? <b>Find it and tap it.</b>', true],
+    paused: ['Game paused. You can still mark pictures already shown.', false],
+    finished: ['Game over. Thanks for playing!', false],
   };
-  if (me) setHint('<b>Masz BINGO! 🎉</b> Widać cię na TV.', true);
-  else if (claimed) setHint('<b>BINGO!</b> Sprawdzamy na TV…', true);
+  if (me) setHint('<b>You have BINGO! 🎉</b> You are on the TV.', true);
+  else if (claimed) setHint('<b>BINGO!</b> Checking on the TV…', true);
   else setHint(...(tl.over && G.status === 'running' ? hints.finished : hints[G.status] || hints.idle));
 
   const grid = $('grid'), key = G.gameId + P.card.join() + thumbsVer;
   if (builtFor !== key) {
     builtFor = key; grid.innerHTML = '';
+    const size = Math.round(Math.sqrt(P.card.length));
+    grid.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+    grid.dataset.size = size;
+    $('bingoText').textContent = `${size} in a row! Your bingo is on the TV screen.`;
     P.card.forEach((id, i) => {
       const d = document.createElement('div'); d.className = 'cell'; d.dataset.i = i;
       const im = new Image(); im.src = thumbs[id] || ''; im.alt = ''; d.appendChild(im);
@@ -196,7 +224,7 @@ function render() {
 
 function ask(i) {
   if (!G || marks[i]) return;
-  if (G.status === 'idle') return toast('Gra jeszcze się nie zaczęła');
+  if (G.status === 'idle') return toast('The game has not started yet');
   pending = i; $('sheetImg').src = thumbs[P.card[i]] || ''; $('sheet').classList.add('on');
 }
 $('cancel').onclick = () => { pending = null; $('sheet').classList.remove('on'); };
@@ -209,14 +237,14 @@ $('confirm').onclick = async () => {
   const pos = G.order.indexOf(P.card[i]);
   const valid = pos >= 0 && pos <= tl.index;
   marks[i] = { valid };
-  store.set('bingo_marks_' + G.gameId, marks); // zaznaczenie zostaje na stałe
-  if (!valid) toast('Tego obrazka jeszcze nie było, zaznaczenie zostaje');
-  const line = findLine(marks);
+  store.set('bingo_marks_' + G.gameId, marks); // marks are permanent
+  if (!valid) toast('That picture has not been shown yet. The mark stays.');
+  const line = findLine(marks, boardSize(G));
   if (line && !store.get('bingo_claim_' + G.gameId)) {
     store.set('bingo_claim_' + G.gameId, { line });
     busy = true;
     try { await B.sendClaim({ uid, gameId: G.gameId, n: P.n, name: P.name || '', ids: line.map((c) => P.card[c]) }); }
-    catch (e) { toast('Brak połączenia, bingo wyślę ponownie'); setTimeout(resendClaim, 3000); }
+    catch (e) { toast('No connection, will resend your bingo'); setTimeout(resendClaim, 3000); }
     busy = false;
   }
   render();

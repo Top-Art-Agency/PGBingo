@@ -61,7 +61,7 @@ Po minucie strona będzie pod adresem `https://TWOJ-LOGIN.github.io/PGBingo/`.
 
 ## Jak poprowadzić grę
 
-1. Otwórz `https://TWOJ-LOGIN.github.io/PGBingo/admin.html`, zaloguj się i wgraj obrazki (co najmniej 25, najlepiej 50–75).
+1. Otwórz `https://TWOJ-LOGIN.github.io/PGBingo/admin.html`, zaloguj się i wgraj obrazki. Minimum to tyle, ile pól ma plansza (16, 25 albo 36). Najlepiej 2–3 razy więcej, np. 50–75 przy planszy 5×5.
 2. Na telewizorze otwórz `.../tv.html` i zaloguj się tym samym kontem. Kliknij „Pełny ekran”.
 3. Gracze skanują kod QR z TV. Licznik graczy aktualizuje się co kilka sekund.
 4. W panelu kliknij **Start**.
@@ -79,11 +79,11 @@ Po minucie strona będzie pod adresem `https://TWOJ-LOGIN.github.io/PGBingo/`.
 
 ## Zasady w aplikacji
 
-- Każdy gracz dostaje losową planszę: 25 różnych obrazków z puli.
+- Każdy gracz dostaje losową planszę z różnych obrazków z puli. Rozmiar planszy ustawiasz w panelu: 4×4 (16 obrazków), 5×5 (25) albo 6×6 (36). Zmienić go można tylko przed startem albo po zakończeniu gry.
 - Plansza jest przypisana do telefonu. Po odświeżeniu strony gracz ma tę samą planszę i zaznaczenia.
 - Gracz dotyka obrazka i potwierdza. **Zaznaczenia nie da się cofnąć.**
 - Zaznaczenie obrazka, którego jeszcze nie było na TV, zostaje jako pomyłka (czerwony ✕) i nie liczy się do bingo.
-- 5 poprawnych zaznaczeń w linii (poziomo, pionowo, po przekątnej) = BINGO. Telefon to pokazuje, a TV sprawdza zgłoszenie i wyświetla komunikat.
+- Pełna linia poprawnych zaznaczeń (poziomo, pionowo, po przekątnej) = BINGO. Telefon to pokazuje, a TV sprawdza zgłoszenie i wyświetla komunikat.
 - Domyślnie losowanie staje po każdym bingo (można wyłączyć w ustawieniach).
 - Limit miejsc domyślnie 400.
 - Opcja „Wymagaj imienia i nazwiska”: gracz wpisuje je na telefonie, a przy bingo widać je na TV. Bez niej TV pokazuje „Gracz nr 12”.

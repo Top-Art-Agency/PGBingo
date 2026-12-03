@@ -10,6 +10,9 @@ export const lang = pick();
 
 // Całe teksty (dokładne dopasowanie)
 const EXACT = {
+  'Christmas': 'Świąteczne', '🎄 Christmas': '🎄 Świąteczne', 'Christmas BINGO': 'Świąteczne BINGO', 'Merry Christmas! 🎅': 'Wesołych Świąt! 🎅',
+  'My card · Christmas BINGO': 'Moja plansza · Świąteczne BINGO', 'Christmas BINGO · TV screen': 'Świąteczne BINGO · ekran TV', 'Christmas BINGO · organizer panel': 'Świąteczne BINGO · panel',
+  '🎄 Bingo panel': '🎄 Panel Bingo',
   'Picture': 'Obrazkowe', '🎱 Picture': '🎱 Obrazkowe', 'Image': 'Obrazek', 'Picture BINGO': 'Obrazkowe BINGO',
   'Choose a screen': 'Wybierz ekran', 'Play (phone)': 'Graj (telefon)', 'TV screen': 'Ekran TV', 'Organizer panel': 'Panel organizatora',
   'My card · Bingo': 'Moja plansza · Bingo', 'Bingo · TV screen': 'Bingo · ekran TV', 'Bingo · organizer panel': 'Bingo · panel',

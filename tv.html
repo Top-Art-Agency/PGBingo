@@ -1,22 +1,21 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bingo · ekran TV</title>
+<title>Christmas BINGO · TV screen</title>
 <style>
   :root {
-    --bg: #12112a; --panel: #1d1b3f; --line: #2e2b5c; --ink: #f6f3ff; --muted: #a9a3d6;
-    --hot: #ff4f8b; --sun: #ffc93c; --mint: #3ee6b4;
+    --bg: #071a36; --panel: #0f2a52; --line: #1d3f70; --ink: #fffaf0; --muted: #b8c6e4; --hot: #e63946; --sun: #f6c453; --mint: #34c77b;
   }
   * { box-sizing: border-box; margin: 0; }
   html, body { height: 100%; }
   body {
-    background: radial-gradient(1200px 800px at 20% 10%, #2a2366 0%, var(--bg) 60%);
+    background: radial-gradient(1400px 900px at 20% 0%, #0f4590 0%, var(--bg) 62%);
     color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     overflow: hidden;
   }
-  .wrap { display: grid; grid-template-columns: 1fr 30vw; gap: 3vw; height: 100vh; padding: 4vh 3vw; }
+  .wrap { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 30vw; gap: 3vw; height: 100vh; padding: 6vh 3vw 4vh; }
   .stage { display: flex; flex-direction: column; min-height: 0; }
   .brand { font-weight: 900; font-size: 4.2vh; letter-spacing: .02em; display: flex; align-items: center; gap: 1.2vh; }
   .brand b { color: var(--sun); }
@@ -28,7 +27,7 @@
   .imgbox { flex: 1; min-height: 0; margin-top: 3vh; display: grid; place-items: center; position: relative; }
   .card {
     height: 100%; aspect-ratio: 1; max-width: 100%; background: #fff; border-radius: 4vh; padding: 3vh;
-    box-shadow: 0 3vh 8vh rgba(0,0,0,.45), 0 0 0 1vh rgba(255,255,255,.06);
+    box-shadow: 0 3vh 8vh rgba(0,0,0,.45), 0 0 0 .9vh var(--sun), 0 0 0 1.8vh rgba(230,57,70,.85);
     display: grid; place-items: center; position: relative; overflow: hidden;
   }
   .card img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
@@ -64,22 +63,25 @@
   .empty { color: var(--muted); font-size: 2.2vh; }
 
   /* ekran startowy / koniec */
-  .center { position: fixed; inset: 0; display: none; place-items: center; text-align: center; background: inherit; z-index: 5; }
+  .center { position: fixed; inset: 0; padding-top: 4vh; display: none; place-items: center; text-align: center; z-index: 5; }
+  .center .logo { width: 10vh; height: 10vh; margin-bottom: 1.6vh; }
+  .center .xmas { color: var(--sun); font-size: 3.6vh; font-weight: 800; margin-top: 1.2vh; }
   .center.on { display: grid; }
-  .center h1 { font-size: 11vh; font-weight: 900; line-height: 1; }
+  .center h1 { font-size: 9vh; font-weight: 900; line-height: 1; }
   .center h1 b { color: var(--sun); }
-  .center p { font-size: 3.4vh; color: var(--muted); margin-top: 2vh; }
-  .center .bigqr { background: #fff; border-radius: 3vh; padding: 2.4vh; width: 46vh; margin: 4vh auto 0; }
+  .center p { font-size: 3vh; color: var(--muted); margin-top: 1.4vh; }
+  .center .bigqr { background: #fff; border-radius: 3vh; padding: 2vh; width: 38vh; margin: 2.6vh auto 0; }
   .center .bigqr img { width: 100%; display: block; }
   .center .url { font-size: 2.6vh; margin-top: 2vh; font-weight: 700; }
   .center .count b { font-size: 6vh; }
   .center .count span { font-size: 3vh; }
   .center ol { list-style: none; padding: 0; margin-top: 4vh; font-size: 4vh; font-weight: 800; }
   .center ol li { margin: 1vh 0; }
+  .center ol li em { font-style: normal; color: var(--sun); margin-right: 1.5vh; }
 
   /* BINGO */
   .bingo { position: fixed; inset: 0; z-index: 10; display: none; place-items: center; text-align: center;
-    background: radial-gradient(circle at center, rgba(255,79,139,.96), rgba(70,20,120,.97)); }
+    background: radial-gradient(circle at center, rgba(214,40,57,.97), rgba(8,58,38,.98)); }
   .bingo.on { display: grid; animation: fadein .3s; }
   @keyframes fadein { from { opacity: 0; } }
   .bingo h1 { font-size: 26vh; font-weight: 900; line-height: .9; color: var(--sun);
@@ -91,28 +93,41 @@
   .paused-tag { position: absolute; top: 2vh; left: 50%; transform: translateX(-50%); background: var(--sun); color: #222; font-weight: 900; padding: .8vh 2.4vh; border-radius: 3vh; font-size: 2.6vh; display: none; z-index: 2; }
   .paused-tag.on { display: block; }
   .fs { position: fixed; right: 1.5vh; top: 1.5vh; background: transparent; border: 1px solid var(--line); color: var(--muted); border-radius: 1vh; padding: .6vh 1.2vh; font-size: 1.6vh; cursor: pointer; opacity: .5; z-index: 20; }
+
+
+  .lights { position: fixed; top: 0; left: 0; right: 0; height: 4.2vh; min-height: 26px; display: flex; justify-content: space-around; pointer-events: none; z-index: 4;
+    background: radial-gradient(ellipse at 50% -30%, transparent 62%, #1f4a33 63%, #1f4a33 66%, transparent 67%) 0 0 / 92px 2.4vh repeat-x; }
+  .lights i { position: relative; width: max(9px, 1.1vh); height: max(14px, 1.7vh); margin-top: max(9px, 1.1vh); border-radius: 50% 50% 45% 45%; background: var(--c); box-shadow: 0 0 1.4vh .3vh var(--c); animation: blink 1.4s ease-in-out infinite alternate; }
+  .lights i:nth-child(even) { margin-top: max(13px, 1.6vh); }
+  .lights i::before { content: ""; position: absolute; top: -4px; left: 50%; margin-left: -3px; width: 6px; height: 5px; border-radius: 2px; background: #2c3d33; }
+  @keyframes blink { to { opacity: .35; box-shadow: none; } }
+  .logo { border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px rgba(255,255,255,.25); background: #fff; }
+  .langsw { display: inline-flex; border: 1px solid rgba(127,127,127,.5); border-radius: 8px; overflow: hidden; vertical-align: middle; }
+  .langsw button { background: transparent; border: 0; border-radius: 0; color: inherit; font: inherit; font-size: 12px; font-weight: 700; padding: 4px 9px; cursor: pointer; opacity: .65; margin: 0; width: auto; flex: none; }
+  .langsw button.on { background: rgba(127,127,127,.3); opacity: 1; }
 </style>
 </head>
-<body>
+<body data-snow="110">
+<div class="lights"></div>
 <div class="wrap">
   <section class="stage">
-    <div class="brand">🎱 <span>Obrazkowe <b>BINGO</b></span><span class="status" id="status">Łączenie…</span></div>
+    <div class="brand"><img class="logo" src="logo.jpg" alt="" style="width:6.4vh;height:6.4vh" onerror="this.remove()"><span>🎄 Christmas <b>BINGO</b></span><span class="status" id="status">Connecting…</span></div>
     <div class="imgbox">
-      <div class="paused-tag" id="pausedTag">PAUZA</div>
+      <div class="paused-tag" id="pausedTag">PAUSED</div>
       <div class="card" id="card"><img id="current" alt=""></div>
     </div>
     <div class="caption" id="caption"></div>
     <div class="timer"><i id="bar"></i></div>
-    <div class="meta"><span>Szukaj tego obrazka na swojej planszy</span><span>Obrazek <b id="idx">0</b> / <b id="tot">0</b></span></div>
+    <div class="meta"><span>Look for this picture on your card</span><span>Image <b id="idx">0</b> / <b id="tot">0</b></span></div>
   </section>
   <aside class="side">
     <div class="box qr">
       <div class="code"><div class="qrimg"></div></div>
-      <h3>Zeskanuj i graj</h3>
-      <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> graczy</span></div>
+      <h3>Scan to play</h3>
+      <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> players</span></div>
     </div>
     <div class="box">
-      <h4>Poprzednie</h4>
+      <h4>Previous</h4>
       <div class="recent" id="recent"></div>
     </div>
     <div class="box winners">
@@ -124,18 +139,19 @@
 
 <div class="center" id="idle">
   <div>
-    <h1>Obrazkowe <b>BINGO</b></h1>
-    <p>Zeskanuj kod telefonem, żeby dostać swoją planszę</p>
+    <img class="logo" src="logo.jpg" alt="" onerror="this.remove()"><h1>Christmas <b>BINGO</b></h1>
+    <div class="xmas">Merry Christmas! 🎅</div>
+    <p>Scan the code with your phone to get your card</p>
     <div class="bigqr"><div class="qrimg"></div></div>
     <div class="url" id="url"></div>
-    <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> graczy gotowych</span></div>
+    <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> players ready</span></div>
   </div>
 </div>
 
 <div class="center" id="done">
   <div>
-    <h1>Koniec <b>gry</b></h1>
-    <p id="doneSub">Dziękujemy za wspólną zabawę!</p>
+    <h1>The <b>end</b></h1>
+    <p id="doneSub">Thanks for playing!</p>
     <ol id="doneWinners"></ol>
   </div>
 </div>
@@ -143,20 +159,21 @@
 <div class="bingo" id="bingo">
   <div>
     <h1>BINGO!</h1>
-    <p>Mamy trafienie!</p>
+    <p>We have a winner!</p>
     <div class="who" id="who"></div>
   </div>
 </div>
 <canvas class="confetti" id="confetti"></canvas>
-<button class="fs" onclick="document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()">Pełny ekran</button>
+<div data-langswitch style="position:fixed;right:1.5vh;bottom:1.5vh;z-index:60;color:#a9a3d6;opacity:.7"></div>
+<button class="fs" onclick="document.documentElement.requestFullscreen && document.documentElement.requestFullscreen()">Full screen</button>
 
 <div class="gate" id="gate">
   <form id="loginForm">
-    <h2>🎱 Ekran TV</h2>
-    <p>Zaloguj się kontem organizatora. TV pilnuje losowania i sprawdza zgłoszenia bingo.</p>
-    <input type="email" id="email" placeholder="E-mail organizatora" autocomplete="username" required>
-    <input type="password" id="pass" placeholder="Hasło" autocomplete="current-password" required>
-    <button>Zaloguj</button>
+    <h2>🎱 TV screen</h2>
+    <p>Sign in with the organizer account. The TV runs the draw and checks bingo claims.</p>
+    <input type="email" id="email" placeholder="Organizer e-mail" autocomplete="username" required>
+    <input type="password" id="pass" placeholder="Password" autocomplete="current-password" required>
+    <button>Sign in</button>
     <div class="err" id="loginErr"></div>
   </form>
 </div>
@@ -171,6 +188,8 @@
   .qrimg svg { width: 100%; height: auto; display: block; }
 </style>
 
+<script type="module" src="./js/xmas.js"></script>
+<script type="module" src="./js/i18n.js"></script>
 <script type="module">
 import * as B from './js/backend.js';
 import { timeline } from './js/game.js';
@@ -188,18 +207,18 @@ const joinUrl = new URL('play.html', location.href.split(/[?#]/)[0]).href;
 
 if (!B.configured) {
   $('gate').classList.add('on');
-  $('gate').innerHTML = '<div><h2>Brak konfiguracji</h2><p>Uzupełnij plik js/config.js danymi z Firebase (instrukcja w README).</p></div>';
+  $('gate').innerHTML = '<div><h2>Not configured</h2><p>Fill in js/config.js with your Firebase details (see README).</p></div>';
 } else {
   B.currentUser().then((u) => (B.isAdmin(u) ? start(u) : $('gate').classList.add('on')));
 }
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault(); $('loginErr').textContent = '';
   try { const u = await B.adminLogin($('email').value, $('pass').value); $('gate').classList.remove('on'); start(u); }
-  catch (err) { $('loginErr').textContent = err.code ? 'Złe dane logowania.' : err.message; }
+  catch (err) { $('loginErr').textContent = err.code ? 'Wrong e-mail or password.' : err.message; }
 };
 
 async function start(u) {
-  $('status').textContent = 'Łączenie…';
+  $('status').textContent = 'Connecting…';
   await B.syncClock(u.uid);
   await B.initGameIfMissing();
   B.watchGame(async (g) => {
@@ -211,7 +230,7 @@ async function start(u) {
     if (first || !seenWinners || seenWinners.gid !== g.gameId) seenWinners = { gid: g.gameId, set: new Set(first ? g.winners.map((w) => w.uid) : []) };
     for (const w of g.winners) if (!seenWinners.set.has(w.uid)) { seenWinners.set.add(w.uid); showBingo(w); }
     renderStatic();
-  }, () => { $('status').textContent = 'Brak połączenia…'; });
+  }, () => { $('status').textContent = 'No connection…'; });
   pollCount();
   requestAnimationFrame(tick);
 }
@@ -224,25 +243,26 @@ function setCount(n, max) {
   document.querySelectorAll('.pc').forEach((e) => (e.textContent = n));
   document.querySelectorAll('.pm').forEach((e) => (e.textContent = max));
 }
-const winnerLabel = (w) => w.name || 'Gracz nr ' + w.n;
+const winnerLabel = (w) => w.name || 'Player #' + w.n;
 
 function renderStatic() {
   const g = G;
   $('idle').classList.toggle('on', g.status === 'idle');
+  document.querySelector('.wrap').style.visibility = (g.status === 'idle' || g.status === 'finished') ? 'hidden' : '';
   $('done').classList.toggle('on', g.status === 'finished');
   $('pausedTag').classList.toggle('on', g.status === 'paused');
   const st = $('status');
   st.className = 'status' + (g.status === 'running' ? ' live' : '');
-  st.textContent = { idle: 'Czekamy na start', running: 'Na żywo', paused: 'Pauza', finished: 'Koniec' }[g.status];
+  st.textContent = { idle: 'Waiting to start', running: 'Live', paused: 'Paused', finished: 'Finished' }[g.status];
   $('tot').textContent = g.order.length;
   const list = (el, items) => {
     el.innerHTML = '';
     items.forEach((w, i) => { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = '#' + (i + 1); li.append(em, document.createTextNode(winnerLabel(w))); el.appendChild(li); });
   };
   list($('winners'), g.winners.slice(-8));
-  if (!g.winners.length) $('winners').innerHTML = '<span class="empty">Jeszcze nikt</span>';
+  if (!g.winners.length) $('winners').innerHTML = '<span class="empty">Nobody yet</span>';
   list($('doneWinners'), g.winners);
-  $('doneSub').textContent = g.winners.length ? 'Zwycięzcy:' : 'Dziękujemy za wspólną zabawę!';
+  $('doneSub').textContent = g.winners.length ? 'Winners:' : 'Thanks for playing!';
 }
 
 let lastIndex = null;
@@ -267,7 +287,7 @@ function tick() {
       const rec = $('recent'); rec.innerHTML = '';
       const prev = tl.index > 0 ? G.order.slice(Math.max(0, tl.index - 3), tl.index).reverse() : [];
       for (const id of prev) { const d = document.createElement('div'); const im = new Image(); im.src = thumbs[id] || ''; d.appendChild(im); rec.appendChild(d); }
-      if (!prev.length) rec.innerHTML = '<span class="empty">Jeszcze nic</span>';
+      if (!prev.length) rec.innerHTML = '<span class="empty">Nothing yet</span>';
     }
     const frac = G.status === 'running' || G.status === 'paused' ? tl.remaining / G.intervalMs : 0;
     $('bar').style.transform = `scaleX(${Math.min(1, Math.max(0, frac))})`;
@@ -292,7 +312,7 @@ window.showBingo = showBingo;
 function confetti() {
   const cv = $('confetti'), ctx = cv.getContext('2d');
   cv.width = innerWidth; cv.height = innerHeight;
-  const colors = ['#ffc93c', '#3ee6b4', '#ff4f8b', '#7aa7ff', '#fff'];
+  const colors = ['#f6c453', '#34c77b', '#e63946', '#4ea8ff', '#fff'];
   const ps = Array.from({ length: 220 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height, r: 6 + Math.random() * 8, c: colors[Math.random() * 5 | 0], vy: 3 + Math.random() * 5, vx: -2 + Math.random() * 4, a: Math.random() * 6, va: -.2 + Math.random() * .4 }));
   const t0 = performance.now();
   (function frame(t) {

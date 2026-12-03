@@ -1,14 +1,14 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bingo · panel</title>
+<title>Christmas BINGO · organizer panel</title>
 <style>
-  :root { --bg: #f5f4fb; --card: #fff; --line: #e4e1f2; --ink: #1c1a33; --muted: #6d6890; --hot: #e8336f; --ok: #12a97c; --warn: #d98a00; --accent: #4a3aff; }
+  :root { --bg: #f5f4fb; --card: #fff; --line: #e4e1f2; --ink: #1c1a33; --muted: #6d6890; --hot: #e8336f; --ok: #12a97c; --warn: #d98a00; --accent: #1f57c3; }
   * { box-sizing: border-box; margin: 0; }
   body { background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { background: var(--ink); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
+  header { background: linear-gradient(90deg, #071a36, #0f3a78 60%, #8a1c2b); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; }
   header h1 { font-size: 18px; }
   header a { color: #cfc9ff; font-size: 14px; text-decoration: none; }
   header a:hover { text-decoration: underline; }
@@ -43,7 +43,7 @@
   .img:hover .del { opacity: 1; }
   .warnbox { background: #fff6e2; border: 1px solid #f3dca8; color: #7a5200; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
   label.f { display: block; margin-bottom: 14px; font-size: 14px; font-weight: 600; }
-  label.f input[type=number], label.f input[type=text] { display: block; width: 100%; margin-top: 6px; font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  label.f input[type=number], label.f input[type=text], label.f select { display: block; width: 100%; margin-top: 6px; font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; }
   label.c { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; font-size: 14px; cursor: pointer; }
   label.c input { margin-top: 3px; width: 18px; height: 18px; }
   label.c span small { display: block; color: var(--muted); font-weight: 400; }
@@ -57,51 +57,56 @@
   #login button { width: 100%; }
   #app { display: none; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } .status { grid-template-columns: repeat(2, 1fr); } }
+
+  .langsw { display: inline-flex; border: 1px solid rgba(127,127,127,.5); border-radius: 8px; overflow: hidden; vertical-align: middle; }
+  .langsw button { background: transparent; border: 0; border-radius: 0; color: inherit; font: inherit; font-size: 12px; font-weight: 700; padding: 4px 9px; cursor: pointer; opacity: .65; margin: 0; width: auto; flex: none; }
+  .langsw button.on { background: rgba(127,127,127,.3); opacity: 1; }
 </style>
 </head>
 <body>
 <section id="login">
-  <h2>🎱 Panel Bingo</h2>
+  <h2>🎄 Bingo panel</h2>
   <form id="loginForm">
-    <input type="email" id="email" placeholder="E-mail organizatora" autocomplete="username" autofocus>
-    <input type="password" id="pass" placeholder="Hasło" autocomplete="current-password">
-    <button class="primary">Zaloguj</button>
+    <input type="email" id="email" placeholder="Organizer e-mail" autocomplete="username" autofocus>
+    <input type="password" id="pass" placeholder="Password" autocomplete="current-password">
+    <button class="primary">Sign in</button>
     <div class="msg" id="loginMsg"></div>
+    <div style="margin-top:14px;color:#6d6890" data-langswitch></div>
   </form>
 </section>
 
 <div id="app">
 <header>
-  <h1>🎱 Panel Bingo</h1>
-  <div class="sp"><a href="tv.html" target="_blank">Otwórz ekran TV ↗</a><a href="play.html" target="_blank">Podgląd telefonu ↗</a><a href="#" id="logout">Wyloguj</a></div>
+  <h1 style="display:flex;align-items:center;gap:10px"><img src="logo.jpg" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover" onerror="this.remove()">🎄 Bingo panel</h1>
+  <div class="sp"><a href="tv.html" target="_blank">Open TV screen ↗</a><a href="play.html" target="_blank">Phone preview ↗</a><a href="#" id="logout">Sign out</a><span data-langswitch style="color:#cfc9ff"></span></div>
 </header>
 <main>
   <div>
     <section>
-      <h2>Gra <span class="pill" id="pill">…</span></h2>
+      <h2>Game <span class="pill" id="pill">…</span></h2>
       <div class="status">
-        <div class="stat"><b id="sPlayers">0</b><span>graczy / <span id="sMax">400</span></span></div>
-        <div class="stat"><b id="sDrawn">0 / 0</b><span>wylosowane obrazki</span></div>
-        <div class="stat"><b id="sImgs">0</b><span>obrazków w puli</span></div>
+        <div class="stat"><b id="sPlayers">0</b><span>players / <span id="sMax">400</span></span></div>
+        <div class="stat"><b id="sDrawn">0 / 0</b><span>pictures drawn</span></div>
+        <div class="stat"><b id="sImgs">0</b><span>pictures in pool</span></div>
         <div class="stat"><b id="sWin">0</b><span>bingo</span></div>
       </div>
       <div class="row">
         <button class="primary" id="bStart">▶ Start</button>
-        <button id="bPause">⏸ Pauza</button>
-        <button class="primary" id="bResume">▶ Wznów</button>
-        <button id="bSkip">⏭ Następny obrazek</button>
-        <button id="bEnd" class="danger">■ Zakończ</button>
-        <button id="bNew">↻ Nowa gra (nowe plansze)</button>
-        <button id="bKick" class="danger">Zwolnij wszystkie miejsca</button>
+        <button id="bPause">⏸ Pause</button>
+        <button class="primary" id="bResume">▶ Resume</button>
+        <button id="bSkip">⏭ Next picture</button>
+        <button id="bEnd" class="danger">■ End</button>
+        <button id="bNew">↻ New game (new cards)</button>
+        <button id="bKick" class="danger">Free all spots</button>
       </div>
       <div class="msg" id="msg"></div>
     </section>
 
     <section>
-      <h2>Obrazki <small id="imgCount"></small></h2>
+      <h2>Pictures <small id="imgCount"></small></h2>
       <div class="drop" id="drop">
-        <b>Przeciągnij tu obrazki</b> albo kliknij, żeby wybrać pliki<br>
-        <span class="hint">JPG, PNG, WEBP. Zostaną zmniejszone w przeglądarce, żeby szybko ładowały się na telefonach.</span>
+        <b>Drag pictures here</b> or click to choose files<br>
+        <span class="hint">JPG, PNG, WEBP. They are resized in the browser so they load fast on phones.</span>
         <input type="file" id="file" accept="image/*" multiple hidden>
       </div>
       <div class="hint" id="upStatus" style="margin-top:8px"></div>
@@ -112,25 +117,26 @@
 
   <div>
     <section>
-      <h2>Dołączanie</h2>
+      <h2>Joining</h2>
       <div class="row" style="align-items:flex-start">
         <div class="qr" id="qr"></div>
         <div class="links" style="flex:1;min-width:0">
-          <div class="hint">Kod QR prowadzi do:</div>
+          <div class="hint">The QR code links to:</div>
           <a id="joinUrl" target="_blank"></a>
-          <div class="hint" style="margin-top:8px">Ten sam kod jest na ekranie TV. Możesz go też wydrukować.</div>
+          <div class="hint" style="margin-top:8px">The same code is on the TV screen. You can also print it.</div>
         </div>
       </div>
     </section>
 
     <section>
-      <h2>Ustawienia</h2>
+      <h2>Settings</h2>
       <form id="settings">
-        <label class="f">Czas wyświetlania obrazka (sekundy)<input type="number" name="interval" min="3" max="120"></label>
-        <label class="f">Liczba miejsc (graczy)<input type="number" name="maxPlayers" min="1" max="2000"></label>
-        <label class="c"><input type="checkbox" name="requireName"><span>Wymagaj imienia i nazwiska<small>Gracz podaje je na telefonie, a przy bingo pokazują się na TV.</small></span></label>
-        <label class="c"><input type="checkbox" name="pauseOnBingo"><span>Pauza po każdym bingo<small>Losowanie staje, gdy ktoś trafi. Wznawiasz przyciskiem.</small></span></label>
-        <button class="primary">Zapisz ustawienia</button>
+        <label class="f">Card size<select name="size"><option value="4">4 × 4 (16)</option><option value="5">5 × 5 (25)</option><option value="6">6 × 6 (36)</option></select><span class="hint">Number of pictures on each player's card. Can be changed only before the game starts.</span></label>
+        <label class="f">Time per picture (seconds)<input type="number" name="interval" min="3" max="120"></label>
+        <label class="f">Number of spots (players)<input type="number" name="maxPlayers" min="1" max="2000"></label>
+        <label class="c"><input type="checkbox" name="requireName"><span>Require first and last name<small>Players enter it on their phone and it is shown on the TV when they get bingo.</small></span></label>
+        <label class="c"><input type="checkbox" name="pauseOnBingo"><span>Pause after each bingo<small>The draw stops when someone wins. Resume with the button.</small></span></label>
+        <button class="primary">Save settings</button>
         <span class="hint" id="setMsg"></span>
       </form>
     </section>
@@ -138,12 +144,13 @@
     <section>
       <h2>Bingo!</h2>
       <ol class="win" id="winners"></ol>
-      <div class="hint" id="noWin">Jeszcze nikt.</div>
+      <div class="hint" id="noWin">Nobody yet.</div>
     </section>
   </div>
 </main>
 </div>
 
+<script type="module" src="./js/i18n.js"></script>
 <script type="module">
 import * as B from './js/backend.js';
 import { resizeImage, timeline } from './js/game.js';
@@ -155,13 +162,13 @@ let G = null, packs = {}, claimsOff = null, claimsFor = null, firstGame = true, 
 const joinUrl = new URL('play.html', location.href.split(/[?#]/)[0]).href;
 { const qr = qrcode(0, 'M'); qr.addData(joinUrl); qr.make(); $('qr').innerHTML = qr.createSvgTag(6, 2); $('joinUrl').textContent = joinUrl; $('joinUrl').href = joinUrl; }
 
-if (!B.configured) { $('loginMsg').textContent = 'Najpierw uzupełnij plik js/config.js danymi z Firebase (instrukcja w README).'; $('loginForm').querySelector('button').disabled = true; }
+if (!B.configured) { $('loginMsg').textContent = 'First fill in js/config.js with your Firebase details (see README).'; $('loginForm').querySelector('button').disabled = true; }
 else B.currentUser().then((u) => B.isAdmin(u) && start(u));
 
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault(); $('loginMsg').textContent = '';
   try { start(await B.adminLogin($('email').value, $('pass').value)); }
-  catch (err) { $('loginMsg').textContent = err.code ? 'Złe dane logowania.' : err.message; }
+  catch (err) { $('loginMsg').textContent = err.code ? 'Wrong e-mail or password.' : err.message; }
 };
 $('logout').onclick = async (e) => { e.preventDefault(); await B.logout(); location.reload(); };
 
@@ -194,11 +201,11 @@ $('bStart').onclick = () => cmd('start');
 $('bPause').onclick = () => cmd('pause');
 $('bResume').onclick = () => cmd('resume');
 $('bSkip').onclick = () => cmd('skip');
-$('bEnd').onclick = () => cmd('end', 'Zakończyć grę?');
-$('bNew').onclick = () => cmd('newGame', 'Nowa gra: każdy gracz dostanie nową planszę, zaznaczenia i lista bingo zostaną wyczyszczone. Kontynuować?');
-$('bKick').onclick = () => cmd('kickAll', 'Zwolnić wszystkie miejsca? Każdy dostanie nowy numer przy następnym wejściu.');
+$('bEnd').onclick = () => cmd('end', 'End the game?');
+$('bNew').onclick = () => cmd('newGame', 'New game: every player gets a new card, and marks and the bingo list are cleared. Continue?');
+$('bKick').onclick = () => cmd('kickAll', 'Free all spots? Everyone gets a new number when they open the game again.');
 
-const label = { idle: 'Czeka na start', running: 'Trwa', paused: 'Pauza', finished: 'Zakończona' };
+const label = { idle: 'Waiting to start', running: 'Running', paused: 'Paused', finished: 'Finished' };
 function tickStatus() {
   if (!G) return;
   const tl = timeline(G, B.now());
@@ -218,14 +225,14 @@ function renderGame() {
   $('bEnd').disabled = !(s === 'running' || s === 'paused');
   $('bKick').disabled = s === 'running';
   const ol = $('winners'); ol.innerHTML = '';
-  g.winners.forEach((w) => { const li = document.createElement('li'); li.textContent = (w.name || 'Gracz nr ' + w.n) + ' · ' + new Date(w.at).toLocaleTimeString('pl-PL'); ol.appendChild(li); });
+  g.winners.forEach((w) => { const li = document.createElement('li'); li.textContent = (w.name || 'Player #' + w.n) + ' · ' + new Date(w.at).toLocaleTimeString('en-GB'); ol.appendChild(li); });
   $('noWin').style.display = g.winners.length ? 'none' : 'block';
   tickStatus();
 }
 
 function fillSettings() {
   const f = $('settings');
-  f.interval.value = Math.round(G.intervalMs / 1000); f.maxPlayers.value = G.maxPlayers;
+  f.size.value = String(G.size || 5); f.interval.value = Math.round(G.intervalMs / 1000); f.maxPlayers.value = G.maxPlayers;
   f.requireName.checked = G.requireName; f.pauseOnBingo.checked = G.pauseOnBingo;
 }
 $('settings').onsubmit = (e) => {
@@ -233,9 +240,9 @@ $('settings').onsubmit = (e) => {
   const s = {
     intervalMs: Math.min(120, Math.max(3, parseInt(f.interval.value, 10) || 10)) * 1000,
     maxPlayers: Math.min(2000, Math.max(1, parseInt(f.maxPlayers.value, 10) || 400)),
-    requireName: f.requireName.checked, pauseOnBingo: f.pauseOnBingo.checked,
+    requireName: f.requireName.checked, pauseOnBingo: f.pauseOnBingo.checked, size: parseInt(f.size.value, 10),
   };
-  B.commands.settings(s).then(() => { $('setMsg').textContent = ' Zapisano ✓'; setTimeout(() => ($('setMsg').textContent = ''), 2000); })
+  B.commands.settings(s).then(() => { $('setMsg').textContent = ' Saved ✓'; setTimeout(() => ($('setMsg').textContent = ''), 2000); })
     .catch((err) => { $('setMsg').textContent = ' ' + err.message; });
 };
 
@@ -245,11 +252,12 @@ function renderImages() {
   const all = {}; Object.values(packs).forEach((p) => Object.assign(all, p));
   const key = G.images.map((i) => i.id + ':' + i.name + ':' + (all[i.id] ? 1 : 0)).join('|');
   const n = G.images.length;
-  $('imgCount').textContent = n + ' w puli';
+  $('imgCount').textContent = n + ' in pool';
   let t = '';
-  if (n < 25) t = `Do gry potrzeba co najmniej 25 obrazków (plansza 5×5). Brakuje ${25 - n}.`;
-  else if (n < 40) t = `Masz ${n} obrazków. Przy tak małej puli plansze graczy będą bardzo podobne i bingo padnie szybko u wielu osób naraz. Lepiej 50–75.`;
-  if (G.status === 'running' || G.status === 'paused') t += (t ? ' ' : '') + 'Nowe obrazki wejdą do losowania dopiero po kliknięciu „Nowa gra”.';
+  const sz = G.size || 5, need = sz * sz;
+  if (n < need) t = `The game needs at least ${need} pictures (${sz}×${sz} card). ${need - n} more needed.`;
+  else if (n < need * 1.6) t = `You have ${n} pictures. With such a small pool, cards will be very similar and many players will get bingo at once. ${need * 2}–${need * 3} is better.`;
+  if (G.status === 'running' || G.status === 'paused') t += (t ? ' ' : '') + 'New pictures join the draw only after you click “New game”.';
   $('poolWarn').innerHTML = t ? '<div class="warnbox"></div>' : ''; if (t) $('poolWarn').firstChild.textContent = t;
   if (key === renderedKey) return; renderedKey = key;
   const box = $('imgs'); box.innerHTML = '';
@@ -257,9 +265,9 @@ function renderImages() {
     const d = document.createElement('div'); d.className = 'img';
     const pic = document.createElement('div'); pic.className = 'pic';
     const i = new Image(); i.src = all[im.id] || ''; pic.appendChild(i);
-    const inp = document.createElement('input'); inp.value = im.name; inp.placeholder = 'podpis (opcjonalnie)'; inp.title = 'Podpis pokazuje się na TV pod obrazkiem';
+    const inp = document.createElement('input'); inp.value = im.name; inp.placeholder = 'caption (optional)'; inp.title = 'The caption is shown on the TV under the picture';
     inp.onchange = () => B.renameImage(im.id, inp.value);
-    const del = document.createElement('button'); del.className = 'del danger'; del.textContent = 'Usuń';
+    const del = document.createElement('button'); del.className = 'del danger'; del.textContent = 'Delete';
     del.onclick = () => B.deleteImage(packs, im.id).catch((e) => alert(e.message));
     d.append(pic, inp, del); box.appendChild(d);
   }
@@ -278,7 +286,7 @@ async function uploadFiles(list) {
   if (!files.length) return;
   let done = 0; const failed = [];
   for (const f of files) {
-    $('upStatus').textContent = `Wgrywanie… ${done} / ${files.length}`;
+    $('upStatus').textContent = `Uploading… ${done} / ${files.length}`;
     try {
       const thumb = await resizeImage(f, 240, 0.75, 60000);
       const big = await resizeImage(f, 1000, 0.82, 900000);
@@ -286,7 +294,7 @@ async function uploadFiles(list) {
       done++;
     } catch (e) { console.warn(e); failed.push(f.name); }
   }
-  $('upStatus').textContent = `Dodano ${done} obrazków.` + (failed.length ? ` Nie udało się: ${failed.join(', ')}` : '');
+  $('upStatus').textContent = `Added ${done} pictures.` + (failed.length ? ` Failed: ${failed.join(', ')}` : '');
   file.value = '';
 }
 </script>
