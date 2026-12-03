@@ -1,7 +1,7 @@
 // Cała komunikacja z Firebase (Firestore + logowanie)
 import { firebaseConfig, adminEmail } from './config.js';
 import * as F from './firebase.js';
-import { rid, shuffle, timeline, drawnSet } from './game.js';
+import { rid, shuffle, timeline, drawnSet, boardSize } from './game.js';
 
 export const configured = !Object.values(firebaseConfig).some((v) => !v || String(v).includes('WKLEJ'));
 
@@ -15,7 +15,7 @@ const gameRef = () => F.doc(db, 'bingo', 'game');
 
 export const DEFAULTS = {
   status: 'idle', order: [], intervalMs: 10000, startAt: 0, pausedAt: null, finalIndex: null,
-  maxPlayers: 400, requireName: false, pauseOnBingo: true, epoch: 1, winners: [], images: [], packVersion: 0,
+  size: 5, maxPlayers: 400, requireName: false, pauseOnBingo: true, epoch: 1, winners: [], images: [], packVersion: 0,
 };
 
 // ---------- logowanie ----------
@@ -75,17 +75,22 @@ export function mutateGame(fn) {
   });
 }
 
+function needImages(g) {
+  const s = boardSize(g), need = s * s;
+  if (g.images.length < need) throw new Error(`At least ${need} pictures are needed for a ${s}×${s} card (you have ${g.images.length}).`);
+}
+
 function newGamePatch(g) {
   return { gameId: rid(8), status: 'idle', order: shuffle(g.images.map((i) => i.id)), startAt: 0, pausedAt: null, finalIndex: null, winners: [] };
 }
 
 export const commands = {
   newGame: () => mutateGame((g) => {
-    if (g.images.length < 25) throw new Error(`At least 25 pictures are needed (you have ${g.images.length}).`);
+    needImages(g);
     return newGamePatch(g);
   }),
   start: () => mutateGame((g) => {
-    if (g.images.length < 25) throw new Error(`At least 25 pictures are needed (you have ${g.images.length}).`);
+    needImages(g);
     let p = {};
     if (g.status === 'finished' || !g.order.length) p = newGamePatch(g);
     else if (g.status !== 'idle') throw new Error('The game is already running.');
@@ -115,6 +120,10 @@ export const commands = {
   }),
   settings: (s) => mutateGame((g) => {
     const p = { ...s };
+    if (s.size != null && s.size !== boardSize(g)) {
+      if (g.status === 'running' || g.status === 'paused') throw new Error('You can change the card size only before the game starts or after it ends.');
+      Object.assign(p, newGamePatch(g)); // nowe plansze w nowym rozmiarze
+    }
     if (s.intervalMs && s.intervalMs !== g.intervalMs && (g.status === 'running' || g.status === 'paused')) {
       // nowy czas obrazka w trakcie gry: zachowujemy bieżący obrazek
       const t = g.status === 'paused' ? g.pausedAt : now();
@@ -226,7 +235,7 @@ export async function processClaims(claims) {
     await mutateGame((g) => {
       if (g.gameId !== c.gameId || g.winners.some((w) => w.uid === c.uid)) return null;
       const drawn = drawnSet(g, timeline(g, now() + 1500));
-      if (!Array.isArray(c.ids) || c.ids.length !== 5 || !c.ids.every((id) => drawn.has(id))) return null;
+      if (!Array.isArray(c.ids) || c.ids.length !== boardSize(g) || !c.ids.every((id) => drawn.has(id))) return null;
       const p = { winners: [...g.winners, { uid: c.uid, n: c.n, name: c.name || '', at: now() }] };
       if (g.pauseOnBingo && g.status === 'running') Object.assign(p, { status: 'paused', pausedAt: now() });
       return p;

@@ -35,7 +35,7 @@ const EXACT = {
   'No connection, will resend your bingo': 'Brak połączenia, bingo wyślę ponownie',
   // TV
   'Look for this picture on your card': 'Szukaj tego obrazka na swojej planszy', 'Scan to play': 'Zeskanuj i graj',
-  'players': 'graczy', 'players ready': 'graczy gotowych', 'Previous': 'Poprzednie',
+  'players': 'graczy', 'players ready': 'graczy gotowych', 'Previous': 'Poprzednie', 'Already shown': 'Już były', 'Draw history': 'Historia losowania',
   'Scan the code with your phone to get your card': 'Zeskanuj kod telefonem, żeby dostać swoją planszę',
   'The': 'Koniec', 'end': 'gry', 'Thanks for playing!': 'Dziękujemy za wspólną zabawę!', 'Winners:': 'Zwycięzcy:',
   'Full screen': 'Pełny ekran', 'We have a winner!': 'Mamy trafienie!', '🎱 TV screen': '🎱 Ekran TV',
@@ -58,6 +58,8 @@ const EXACT = {
   'Require first and last name': 'Wymagaj imienia i nazwiska',
   'Players enter it on their phone and it is shown on the TV when they get bingo.': 'Gracz podaje je na telefonie, a przy bingo pokazują się na TV.',
   'Pause after each bingo': 'Pauza po każdym bingo', 'The draw stops when someone wins. Resume with the button.': 'Losowanie staje, gdy ktoś trafi. Wznawiasz przyciskiem.',
+  'Card size': 'Rozmiar planszy', 'Number of pictures on each player\'s card. Can be changed only before the game starts.': 'Ile obrazków ma plansza każdego gracza. Można zmienić tylko przed startem gry.',
+  'You can change the card size only before the game starts or after it ends.': 'Rozmiar planszy można zmienić tylko przed startem albo po zakończeniu gry.',
   'Save settings': 'Zapisz ustawienia', 'Saved ✓': 'Zapisano ✓', 'caption (optional)': 'podpis (opcjonalnie)',
   'The caption is shown on the TV under the picture': 'Podpis pokazuje się na TV pod obrazkiem', 'Delete': 'Usuń',
   'First fill in js/config.js with your Firebase details (see README).': 'Najpierw uzupełnij plik js/config.js danymi z Firebase (instrukcja w README).',
@@ -74,9 +76,10 @@ const EXACT = {
 // Zdania z liczbami albo sklejane z innymi (zamiana wewnątrz tekstu)
 const PATTERNS = [
   [/Player #(\d+)/g, 'Gracz nr $1'],
-  [/At least 25 pictures are needed \(you have (\d+)\)\./g, 'Potrzeba co najmniej 25 obrazków (jest $1).'],
-  [/The game needs at least 25 pictures \(5×5 card\)\. (\d+) more needed\./g, 'Do gry potrzeba co najmniej 25 obrazków (plansza 5×5). Brakuje $1.'],
-  [/You have (\d+) pictures\. With such a small pool, cards will be very similar and many players will get bingo at once\. 50–75 is better\./g, 'Masz $1 obrazków. Przy tak małej puli plansze graczy będą bardzo podobne i bingo padnie szybko u wielu osób naraz. Lepiej 50–75.'],
+  [/At least (\d+) pictures are needed for a (\d)×(\d) card \(you have (\d+)\)\./g, 'Potrzeba co najmniej $1 obrazków do planszy $2×$3 (jest $4).'],
+  [/The game needs at least (\d+) pictures \((\d)×(\d) card\)\. (\d+) more needed\./g, 'Do gry potrzeba co najmniej $1 obrazków (plansza $2×$3). Brakuje $4.'],
+  [/You have (\d+) pictures\. With such a small pool, cards will be very similar and many players will get bingo at once\. (\d+)–(\d+) is better\./g, 'Masz $1 obrazków. Przy tak małej puli plansze graczy będą bardzo podobne i bingo padnie szybko u wielu osób naraz. Lepiej $2–$3.'],
+  [/^(\d) in a row! Your bingo is on the TV screen\.$/, 'Masz $1 w linii! Twoje bingo widać na ekranie TV.'],
   [/New pictures join the draw only after you click “New game”\./g, 'Nowe obrazki wejdą do losowania dopiero po kliknięciu „Nowa gra”.'],
   [/^(\d+) in pool$/, '$1 w puli'],
   [/Added (\d+) pictures\./g, 'Dodano $1 obrazków.'],

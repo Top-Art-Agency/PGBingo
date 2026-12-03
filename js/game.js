@@ -14,18 +14,22 @@ export function shuffle(arr) {
   return a;
 }
 
-export const makeCard = (ids) => shuffle(ids).slice(0, 25);
+/** Rozmiar planszy (4, 5 albo 6) */
+export const boardSize = (g) => ([4, 5, 6].includes(g && g.size) ? g.size : 5);
 
-export const LINES = (() => {
-  const L = [];
-  for (let r = 0; r < 5; r++) L.push([0, 1, 2, 3, 4].map((c) => r * 5 + c));
-  for (let c = 0; c < 5; c++) L.push([0, 1, 2, 3, 4].map((r) => r * 5 + c));
-  L.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+export const makeCard = (ids, size = 5) => shuffle(ids).slice(0, size * size);
+
+/** Wszystkie linie: wiersze, kolumny i 2 przekątne */
+export function lines(size = 5) {
+  const L = [], r = [...Array(size).keys()];
+  for (const y of r) L.push(r.map((x) => y * size + x));
+  for (const x of r) L.push(r.map((y) => y * size + x));
+  L.push(r.map((i) => i * size + i), r.map((i) => i * size + (size - 1 - i)));
   return L;
-})();
+}
 
-export function findLine(marks) {
-  return LINES.find((l) => l.every((c) => marks[c] && marks[c].valid)) || null;
+export function findLine(marks, size = 5) {
+  return lines(size).find((l) => l.every((c) => marks[c] && marks[c].valid)) || null;
 }
 
 /**
