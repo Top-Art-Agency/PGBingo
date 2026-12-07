@@ -143,7 +143,6 @@
     <div class="xmas">Merry Christmas! 🎅</div>
     <p>Scan the code with your phone to get your card</p>
     <div class="bigqr"><div class="qrimg"></div></div>
-    <div class="url" id="url"></div>
     <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> players ready</span></div>
   </div>
 </div>
@@ -202,7 +201,6 @@ const joinUrl = new URL('play.html', location.href.split(/[?#]/)[0]).href;
 (function drawQR() {
   const qr = qrcode(0, 'M'); qr.addData(joinUrl); qr.make();
   document.querySelectorAll('.qrimg').forEach((el) => { el.innerHTML = qr.createSvgTag(8, 2); });
-  $('url').textContent = joinUrl.replace(/^https?:\/\//, '');
 })();
 
 if (!B.configured) {
