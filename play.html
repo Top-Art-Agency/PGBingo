@@ -16,6 +16,23 @@
   header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   header h1 { font-size: 20px; font-weight: 900; }
   header h1 b { color: var(--sun); }
+  .help { display: none; margin-left: 8px; flex: none; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-weight: 900; font-size: 17px; }
+  .tutp { position: fixed; inset: 0; z-index: 35; background: rgba(4,12,28,.92); display: none; align-items: center; justify-content: center; padding: 18px; }
+  .tutp.on { display: flex; }
+  .tbox { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 20px 16px 16px; text-align: center; overflow: hidden; }
+  .tview { overflow: hidden; }
+  .ttrack { display: flex; transition: transform .3s ease; touch-action: pan-y; }
+  .tstep { flex: 0 0 100%; padding: 4px 8px; }
+  .ti { font-size: 64px; line-height: 1.1; }
+  .tstep h3 { font-size: 22px; margin-top: 10px; color: var(--sun); }
+  .tstep p { color: var(--muted); font-size: 15.5px; line-height: 1.45; margin-top: 8px; }
+  .tstep p b { color: var(--ink); }
+  .tdots { display: flex; justify-content: center; gap: 7px; margin: 16px 0 4px; }
+  .tdots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .tdots i.on { background: var(--sun); width: 22px; border-radius: 6px; }
+  .tbtns { display: flex; gap: 10px; margin-top: 12px; }
+  .tvid { margin-top: 10px; width: 100%; background: transparent; color: var(--muted); font-size: 14px; font-weight: 700; padding: 8px; border: 0; }
+  #tVid { width: 100%; border-radius: 12px; margin-top: 8px; background: #000; }
   .tag { margin-left: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 5px 12px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
   .hint { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; font-size: 15px; color: var(--muted); margin-bottom: 12px; display: flex; gap: 8px; align-items: center; }
   .hint b { color: var(--ink); }
@@ -85,6 +102,7 @@
 <header>
   <h1 style="display:flex;align-items:center;gap:8px"><img class="logo" src="logo.jpg" alt="" style="width:34px;height:34px" onerror="this.remove()">🎄 <b>BINGO</b></h1>
   <span class="tag" id="tag">…</span>
+  <button class="help" id="helpBtn" aria-label="How to play">?</button>
 </header>
 <div class="hint"><span class="dot" id="dot"></span><span id="hint">Connecting…</span></div>
 <div class="grid" id="grid"></div>
@@ -97,6 +115,21 @@
     <h2>Mark this picture?</h2>
     <p>A mark cannot be undone.</p>
     <div class="btns"><button class="ghost" id="cancel">Cancel</button><button class="primary" id="confirm">Mark</button></div>
+  </div>
+</div>
+
+<div class="tutp" id="tutp">
+  <div class="tbox">
+    <div class="tview"><div class="ttrack" id="ttrack">
+      <div class="tstep"><div class="ti">📱</div><h3>You have your card!</h3><p>Every player gets a different card. Keep this page open during the game.</p></div>
+      <div class="tstep"><div class="ti">📺</div><h3>Watch the TV</h3><p>A new picture appears every <b id="tSec">10</b> seconds. The last three are shown under “Previous”.</p></div>
+      <div class="tstep"><div class="ti">👆</div><h3>Find it and tap it</h3><p>Got the picture? Tap it and confirm. A mark cannot be undone, and a picture that has not been shown yet is a mistake that does not count.</p></div>
+      <div class="tstep"><div class="ti">🎉</div><h3>Full line = BINGO!</h3><p>Fill a whole row, column or diagonal (<b id="tLine">5</b> pictures). Your phone shows BINGO and you appear on the TV.</p></div>
+    </div></div>
+    <div class="tdots" id="tdots"><i></i><i></i><i></i><i></i></div>
+    <div class="tbtns"><button class="ghost" id="tSkip">Skip</button><button class="primary" id="tNext">Next</button></div>
+    <button class="tvid" id="tVidBtn">▶ Watch the video (45 s)</button>
+    <video id="tVid" controls playsinline preload="none" style="display:none"></video>
   </div>
 </div>
 
@@ -125,6 +158,7 @@
 <script type="module">
 import * as B from './js/backend.js';
 import { makeCard, findLine, timeline, boardSize } from './js/game.js';
+import { lang, t } from './js/i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -184,6 +218,7 @@ function render() {
   const me = G.winners.find((w) => w.pub === pub);
   $('tag').textContent = P.name ? P.name : 'Player #' + P.n;
   $('nameScreen').classList.toggle('on', G.requireName && !P.name);
+  maybeTutorial();
 
   const tl = timeline(G, B.now());
   const claimed = store.get('bingo_claim_' + G.gameId);
@@ -259,6 +294,41 @@ async function resendClaim() {
   catch (_) { setTimeout(resendClaim, 3000); }
 }
 $('bingoClose').onclick = () => $('bingo').classList.remove('on');
+
+// ---------- instrukcja na telefonie ----------
+let tIdx = 0;
+function tShow(i) {
+  tIdx = Math.max(0, Math.min(3, i));
+  $('ttrack').style.transform = `translateX(${-100 * tIdx}%)`;
+  [...$('tdots').children].forEach((d, k) => d.classList.toggle('on', k === tIdx));
+  $('tNext').textContent = tIdx === 3 ? t("Let's play!") : t('Next');
+}
+function tOpen() {
+  if (G) { $('tSec').textContent = Math.round(G.intervalMs / 1000); $('tLine').textContent = boardSize(G); }
+  tShow(0); $('tutp').classList.add('on');
+}
+function tClose() {
+  $('tutp').classList.remove('on'); store.set('bingo_tut_seen', 1);
+  const v = $('tVid'); v.pause(); v.style.display = 'none'; $('tVidBtn').style.display = '';
+}
+$('helpBtn').onclick = tOpen;
+$('tSkip').onclick = tClose;
+$('tNext').onclick = () => (tIdx === 3 ? tClose() : tShow(tIdx + 1));
+$('tVidBtn').onclick = () => {
+  const v = $('tVid'); if (!v.src) v.src = `media/tutorial-${lang === 'pl' ? 'pl' : 'en'}.mp4`;
+  v.style.display = 'block'; $('tVidBtn').style.display = 'none'; v.play().catch(() => {});
+};
+{ let x0 = null; const tr = $('ttrack');
+  tr.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  tr.addEventListener('touchend', (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) tShow(tIdx + (dx < 0 ? 1 : -1)); x0 = null; }); }
+let tutAuto = false;
+function maybeTutorial() { // tylko gdy organizator to włączył
+  $('helpBtn').style.display = G && G.phoneTutorial ? 'grid' : 'none';
+  if (!G || !P || (G.requireName && !P.name) || $('tutp').classList.contains('on')) return;
+  const at = G.phoneTutorialAt || 0; // „pokaż teraz na wszystkich telefonach”
+  if (at && at > (store.get('bingo_tut_at') || 0) && B.now() - at < 10 * 60000) { store.set('bingo_tut_at', at); tOpen(); return; }
+  if (G.phoneTutorial && !tutAuto && !store.get('bingo_tut_seen')) { tutAuto = true; tOpen(); }
+}
 $('nameForm').onsubmit = async (e) => {
   e.preventDefault();
   const n = $('nameInput').value.replace(/\s+/g, ' ').trim().slice(0, 50); if (n.length < 2) return;

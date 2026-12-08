@@ -39,6 +39,9 @@
   .img .pic { aspect-ratio: 1; display: grid; place-items: center; padding: 6px; }
   .img img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .img input { width: 100%; border: 0; border-top: 1px solid var(--line); padding: 6px 8px; font: inherit; font-size: 12px; }
+  .tutgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 12px; }
+  .tutgrid .sub { font-weight: 800; font-size: 14px; margin-bottom: 8px; }
+  @media (max-width: 900px) { .tutgrid { grid-template-columns: 1fr; } }
   .breakrow { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
   .breakrow input[type=number] { width: 80px; font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; }
   #brState { margin-top: 6px; font-weight: 700; color: var(--accent); font-size: 14px; }
@@ -112,6 +115,22 @@
         </div>
         <div class="hint" id="brState"></div>
       </div>
+      <div class="breakrow">
+        <b>How to play (optional)</b>
+        <div class="hint" style="margin:4px 0 0">Nothing is shown unless you turn it on here.</div>
+        <div class="tutgrid">
+          <div>
+            <div class="sub">📺 TV</div>
+            <div class="row"><button id="tutNow">▶ Show video on TV now</button><button id="tutStop">■ Stop video</button></div>
+            <label class="c" style="margin:10px 0 0"><input type="checkbox" id="tutBreak"><span>Play the video on the TV during the break<small>In a loop, with the QR code and the countdown in the corner.</small></span></label>
+          </div>
+          <div>
+            <div class="sub">📱 Phones</div>
+            <div class="row"><button id="tutPhones">Show on all phones now</button></div>
+            <label class="c" style="margin:10px 0 0"><input type="checkbox" id="tutFirst"><span>Show to players when they join<small>Once per phone, plus a “?” button to open it again.</small></span></label>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section>
@@ -177,7 +196,7 @@
     </section>
   </div>
 </main>
-<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v9 · Christmas · PL/EN · 4×4–6×6 · 400+</div>
+<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v10 · Christmas · PL/EN · 4×4–6×6 · 400+</div>
 </div>
 
 <script type="module" src="./js/i18n.js"></script>
@@ -247,7 +266,16 @@ function tickStatus() {
   $('brState').textContent = G.status === 'idle' && left > 0 ? L2(`Następna gra za ${mmss(left)}`, `Next game in ${mmss(left)}`) + (G.autoStart ? L2(' · start automatyczny', ' · starts automatically') : '') : '';
   $('brStart').disabled = G.status === 'running' || G.status === 'paused';
   $('brCancel').disabled = !(left > 0);
+  $('tutBreak').checked = !!G.tutorialOnBreak;
+  $('tutFirst').checked = !!G.phoneTutorial;
+  $('tutNow').disabled = G.status === 'running';
+  $('tutStop').disabled = !(G.tutorialAt && B.now() - G.tutorialAt < 46000);
 }
+$('tutBreak').onchange = () => B.commands.settings({ tutorialOnBreak: $('tutBreak').checked });
+$('tutNow').onclick = () => B.commands.showTutorial().catch((e) => { $('msg').textContent = e.message; });
+$('tutStop').onclick = () => B.commands.stopTutorial();
+$('tutFirst').onchange = () => B.commands.settings({ phoneTutorial: $('tutFirst').checked });
+$('tutPhones').onclick = () => B.commands.showPhoneTutorial().then(() => { $('msg').textContent = L2('Instrukcja wysłana na telefony.', 'Sent to phones.'); setTimeout(() => ($('msg').textContent = ''), 3000); });
 const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
 $('brStart').onclick = () => {
   const m = Math.min(120, Math.max(0.5, parseFloat($('brMin').value) || 5));

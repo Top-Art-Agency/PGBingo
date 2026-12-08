@@ -15,7 +15,7 @@ const gameRef = () => F.doc(db, 'bingo', 'game');
 
 export const DEFAULTS = {
   status: 'idle', order: [], intervalMs: 10000, startAt: 0, pausedAt: null, finalIndex: null, startedAt: 0, endedAt: 0,
-  breakUntil: 0, autoStart: true, lastWinners: [],
+  breakUntil: 0, autoStart: true, lastWinners: [], tutorialOnBreak: false, tutorialAt: 0, phoneTutorial: false, phoneTutorialAt: 0,
   size: 5, maxPlayers: 400, requireName: false, pauseOnBingo: true, epoch: 1, winners: [], images: [], packVersion: 0,
 };
 
@@ -134,6 +134,12 @@ export const commands = {
     return p;
   }),
   cancelBreak: () => mutateGame(() => ({ breakUntil: 0 })),
+  showTutorial: () => mutateGame((g) => {
+    if (g.status === 'running') throw new Error('Pause or end the game first.');
+    return { tutorialAt: now() };
+  }),
+  stopTutorial: () => mutateGame(() => ({ tutorialAt: 0 })),
+  showPhoneTutorial: () => mutateGame(() => ({ phoneTutorialAt: now() })),
   settings: (s) => mutateGame((g) => {
     const p = { ...s };
     if (s.size != null && s.size !== boardSize(g)) {

@@ -110,3 +110,10 @@ Po minucie strona będzie pod adresem `https://TWOJ-LOGIN.github.io/PGBingo/`.
 - **Minutnik przerwy** (panel → sekcja Gra): ustaw minuty i kliknij „Włącz minutnik”. Na TV pojawia się duże odliczanie i lista zwycięzców poprzedniej rundy, a na telefonach podpowiedź z czasem. Jeśli poprzednia gra była zakończona, gracze od razu dostają nowe plansze. Z zaznaczonym startem automatycznym gra rusza sama po zerze, ale TV albo panel muszą być wtedy otwarte.
 - **Raport Excel** (panel → Raport): plik z arkuszami Podsumowanie, Zwycięzcy, Losowanie i Gracze. Rundy zapisują się same po zakończeniu albo po przerwaniu nową grą. Przed imprezą kliknij „Wyczyść historię raportu”, żeby usunąć próby.
 - Nazwy obrazków w raporcie pochodzą z podpisów, a gdy ich nie ma, z nazw plików (np. „renifer”). Obrazki wgrane przed wersją v9 nie mają zapisanej nazwy pliku: w raporcie będą jako „Obrazek 12”, chyba że wgrasz je ponownie albo dodasz podpisy.
+
+## Instrukcja „Jak grać” (opcjonalna)
+
+Domyślnie nic się nie pokazuje. W panelu, w sekcji Gra, możesz:
+- **TV**: puścić film z instrukcją przyciskiem „Pokaż film na TV teraz” (raz, ok. 45 s) albo zaznaczyć „Puszczaj film na TV w czasie przerwy”. Wtedy film leci w pętli podczas minutnika, a w rogu widać kod QR i odliczanie.
+- **Telefony**: kliknąć „Pokaż teraz na wszystkich telefonach” albo zaznaczyć „Pokazuj graczom przy wejściu”. Wtedy każdy telefon raz zobaczy instrukcję w 4 krokach i będzie mieć przycisk „?”, żeby otworzyć ją ponownie.
+- Filmy są w folderze `media` (po polsku i po angielsku, wybierane według języka ekranu).
