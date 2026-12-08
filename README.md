@@ -104,3 +104,9 @@ Po minucie strona będzie pod adresem `https://TWOJ-LOGIN.github.io/PGBingo/`.
 6. **Sieć**: telefon przy wejściu pobiera ok. 1–1,5 MB. Najpewniej na internecie komórkowym albo na mocnym Wi-Fi dla gości.
 7. **TV i panel na dwóch różnych urządzeniach**, oba zalogowane. Oba potrafią zatwierdzać bingo, więc jedno może zastąpić drugie. Wyłącz usypianie ekranu, podłącz zasilanie, a laptop przy TV najlepiej po kablu.
 8. **Reguły**: po każdej zmianie pliku `firestore.rules` wklej go ponownie w Firebase → Firestore → Reguły → Opublikuj.
+
+## Minutnik i raport
+
+- **Minutnik przerwy** (panel → sekcja Gra): ustaw minuty i kliknij „Włącz minutnik”. Na TV pojawia się duże odliczanie i lista zwycięzców poprzedniej rundy, a na telefonach podpowiedź z czasem. Jeśli poprzednia gra była zakończona, gracze od razu dostają nowe plansze. Z zaznaczonym startem automatycznym gra rusza sama po zerze, ale TV albo panel muszą być wtedy otwarte.
+- **Raport Excel** (panel → Raport): plik z arkuszami Podsumowanie, Zwycięzcy, Losowanie i Gracze. Rundy zapisują się same po zakończeniu albo po przerwaniu nową grą. Przed imprezą kliknij „Wyczyść historię raportu”, żeby usunąć próby.
+- Nazwy obrazków w raporcie pochodzą z podpisów, a gdy ich nie ma, z nazw plików (np. „renifer”). Obrazki wgrane przed wersją v9 nie mają zapisanej nazwy pliku: w raporcie będą jako „Obrazek 12”, chyba że wgrasz je ponownie albo dodasz podpisy.

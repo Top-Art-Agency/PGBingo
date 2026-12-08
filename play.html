@@ -195,6 +195,10 @@ function render() {
   };
   if (me) setHint('<b>You have BINGO! 🎉</b> You are on the TV.', true);
   else if (claimed) setHint('<b>BINGO!</b> Checking on the TV…', true);
+  else if (G.status === 'idle' && G.breakUntil && G.breakUntil > B.now()) {
+    const s = Math.ceil((G.breakUntil - B.now()) / 1000);
+    setHint(`Next game in <b>${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}</b>`, false);
+  }
   else setHint(...(tl.over && G.status === 'running' ? hints.finished : hints[G.status] || hints.idle));
 
   const grid = $('grid'), key = G.gameId + P.card.join() + thumbsVer;

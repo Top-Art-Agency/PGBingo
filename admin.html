@@ -39,6 +39,9 @@
   .img .pic { aspect-ratio: 1; display: grid; place-items: center; padding: 6px; }
   .img img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .img input { width: 100%; border: 0; border-top: 1px solid var(--line); padding: 6px 8px; font: inherit; font-size: 12px; }
+  .breakrow { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .breakrow input[type=number] { width: 80px; font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  #brState { margin-top: 6px; font-weight: 700; color: var(--accent); font-size: 14px; }
   .img .del { position: absolute; top: 4px; right: 4px; padding: 2px 8px; font-size: 13px; border-radius: 8px; opacity: 0; }
   .img:hover .del { opacity: 1; }
   .warnbox { background: #fff6e2; border: 1px solid #f3dca8; color: #7a5200; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; }
@@ -100,6 +103,15 @@
         <button id="bKick" class="danger">Free all spots</button>
       </div>
       <div class="msg" id="msg"></div>
+      <div class="breakrow">
+        <b>Break before the next game</b>
+        <div class="row" style="margin-top:8px">
+          <input type="number" id="brMin" value="5" min="0.5" max="120" step="0.5"><span class="hint" style="margin:0">min</span>
+          <button id="brStart">⏱ Start timer</button><button id="brCancel">Cancel timer</button>
+          <label class="c" style="margin:0"><input type="checkbox" id="brAuto" checked><span>Start the game automatically when the timer ends</span></label>
+        </div>
+        <div class="hint" id="brState"></div>
+      </div>
     </section>
 
     <section>
@@ -142,6 +154,14 @@
     </section>
 
     <section>
+      <h2>Report</h2>
+      <div class="hint">Excel file with every round: summary, winners, draw order and players.</div>
+      <div class="row" style="margin-top:12px"><button class="primary" id="repDl">⬇ Download report (Excel)</button></div>
+      <div class="row" style="margin-top:8px"><button class="danger" id="repClear">Clear report history</button></div>
+      <div class="hint" id="repMsg" style="margin-top:8px"></div>
+    </section>
+
+    <section>
       <h2>Bingo!</h2>
       <ol class="win" id="winners"></ol>
       <div class="hint" id="noWin">Nobody yet.</div>
@@ -149,19 +169,21 @@
 
     <section>
       <h2>Stress test</h2>
-      <div class="hint">Simulates many players scanning the code at the same moment, on your real Firebase. Run it before the event, not during a game. Afterwards all spots are freed.</div>
+      <div class="hint">Simulates players on your real Firebase. They connect in many parallel connections, like real phones. Run it before the event, not with real guests.</div>
       <div class="row" style="margin-top:12px"><input type="number" id="ltN" value="400" min="10" max="1000" style="width:110px;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px"><button id="ltRun">Run test</button></div>
+      <label class="c" style="margin-top:12px"><input type="checkbox" id="ltPlay"><span>Virtual players play the game<small>They stay in, mark pictures with a human-like delay (and sometimes miss one) and call bingo. Click Start to play.</small></span></label>
+      <button id="ltStop" style="display:none">Stop simulation and free spots</button>
       <div class="hint" id="ltOut" style="margin-top:10px;white-space:pre-line"></div>
     </section>
   </div>
 </main>
-<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v6 · Christmas · PL/EN · 4×4–6×6 · 400+</div>
+<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v9 · Christmas · PL/EN · 4×4–6×6 · 400+</div>
 </div>
 
 <script type="module" src="./js/i18n.js"></script>
 <script type="module">
 import * as B from './js/backend.js';
-import { resizeImage, timeline, rid, makeCard, boardSize } from './js/game.js';
+import { resizeImage, timeline, rid, makeCard, boardSize, findLine } from './js/game.js';
 import { lang } from './js/i18n.js';
 import qrcode from './js/qrcode.js';
 
@@ -186,7 +208,7 @@ async function start(u) {
   await B.syncClock(u.uid);
   await B.initGameIfMissing();
   B.watchGame((g) => {
-    if (!g) return; G = g;
+    if (!g) return; G = g; B.trackRounds(g);
     if (claimsFor !== g.gameId) { claimsOff && claimsOff(); claimsFor = g.gameId; claimsOff = B.watchClaims(g.gameId, B.processClaims); }
     renderGame(); renderImages();
     if (firstGame) { firstGame = false; fillSettings(); }
@@ -220,7 +242,19 @@ function tickStatus() {
   const tl = timeline(G, B.now());
   $('sDrawn').textContent = Math.max(0, tl.index + 1) + ' / ' + G.order.length;
   if (tl.over && G.status === 'running' && Date.now() - lastFinishTry > 3000) { lastFinishTry = Date.now(); B.autoFinish(G); }
+  B.autoStartAfterBreak(G);
+  const left = G.breakUntil ? G.breakUntil - B.now() : 0;
+  $('brState').textContent = G.status === 'idle' && left > 0 ? L2(`Następna gra za ${mmss(left)}`, `Next game in ${mmss(left)}`) + (G.autoStart ? L2(' · start automatyczny', ' · starts automatically') : '') : '';
+  $('brStart').disabled = G.status === 'running' || G.status === 'paused';
+  $('brCancel').disabled = !(left > 0);
 }
+const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+$('brStart').onclick = () => {
+  const m = Math.min(120, Math.max(0.5, parseFloat($('brMin').value) || 5));
+  if (G && G.status === 'finished' && !confirm(L2('Minutnik od razu przygotuje nową grę: gracze dostaną nowe plansze. Kontynuować?', 'The timer prepares a new game right away: players get new cards. Continue?'))) return;
+  B.commands.startBreak(m, $('brAuto').checked).catch((e) => { $('msg').textContent = e.message; });
+};
+$('brCancel').onclick = () => B.commands.cancelBreak();
 function renderGame() {
   const g = G, s = g.status;
   $('pill').textContent = label[s]; $('pill').className = 'pill ' + s;
@@ -282,35 +316,156 @@ function renderImages() {
   }
 }
 
-// test obciążenia: N wirtualnych graczy wchodzi jednocześnie
+// test obciążenia: wirtualni gracze na wielu osobnych połączeniach (jak prawdziwe telefony)
 const L2 = (pl, en) => (lang === 'pl' ? pl : en);
+let sim = null; // { vps, timer, epoch, claims }
 $('ltRun').onclick = async () => {
   const out = $('ltOut');
-  if (!G || G.status === 'running' || G.status === 'paused') { out.textContent = L2('Najpierw zakończ albo zatrzymaj grę.', 'End the game first.'); return; }
+  if (sim) { out.textContent = L2('Symulacja już trwa.', 'A simulation is already running.'); return; }
+  if (!G || G.status === 'running' || G.status === 'paused') { out.textContent = L2('Najpierw zakończ grę.', 'End the game first.'); return; }
   if (G.order.length < boardSize(G) ** 2) { out.textContent = L2('Najpierw wgraj obrazki.', 'Upload pictures first.'); return; }
   const n = Math.min(1000, Math.max(10, parseInt($('ltN').value, 10) || 400));
-  if (!confirm(L2(`Zasymulować wejście ${n} graczy naraz? Po teście wszystkie miejsca zostaną zwolnione, więc osoby, które już są w grze, dostaną nowe numery.`,
-                  `Simulate ${n} players joining at once? Afterwards all spots are freed, so anyone already in the game gets a new number.`))) return;
+  const play = $('ltPlay').checked;
+  if (!confirm(L2(`Zasymulować wejście ${n} graczy naraz? Najpierw zwolnię wszystkie miejsca, więc osoby, które już są w grze, dostaną nowe numery.`,
+                  `Simulate ${n} players joining at once? All spots are freed first, so anyone already in the game gets a new number.`))) return;
   $('ltRun').disabled = true; out.textContent = L2('Trwa test…', 'Running…');
   let epoch;
-  try { epoch = (await B.commands.kickAll()).epoch; } catch (e) { out.textContent = e.message; $('ltRun').disabled = false; return; } // czyste miejsca na test
-  const t0 = performance.now(), times = []; let ok = 0, full = 0, err = 0, firstErr = '';
-  await Promise.all(Array.from({ length: n }, async () => {
-    const s = performance.now();
+  try { epoch = (await B.commands.kickAll()).epoch; } catch (e) { out.textContent = e.message; $('ltRun').disabled = false; return; }
+  const conns = Math.min(50, n);
+  const t0 = performance.now(), times = [], vps = []; let ok = 0, full = 0, err = 0, firstErr = '';
+  await Promise.all(Array.from({ length: n }, async (_, i) => {
+    const vc = B.virtualClient(i % conns), s = performance.now();
     try {
-      const slot = await B.takeSlot(epoch, G.maxPlayers);
+      const slot = await vc.takeSlot(epoch, G.maxPlayers);
       if (!slot) { full++; return; }
-      await B.savePlayer('test' + rid(22), { epoch, n: slot, name: '', gameId: G.gameId, card: makeCard(G.order, boardSize(G)) });
-      ok++; times.push(performance.now() - s);
+      const vp = { vc, token: 'test' + rid(22), pub: rid(10), n: slot, name: 'Test ' + slot, gameId: G.gameId, card: makeCard(G.order, boardSize(G)) };
+      await vc.savePlayer(vp.token, { epoch, n: slot, name: vp.name, gameId: vp.gameId, card: vp.card });
+      vps.push(vp); ok++; times.push(performance.now() - s);
     } catch (e) { err++; firstErr = firstErr || (e.code || e.message); }
   }));
   const total = (performance.now() - t0) / 1000;
   times.sort((a, b) => a - b);
   const med = times.length ? times[Math.floor(times.length / 2)] / 1000 : 0, max = times.length ? times[times.length - 1] / 1000 : 0;
-  let msg = L2(`Weszło: ${ok} · brak miejsca: ${full} · błędy: ${err}${firstErr ? ' (' + firstErr + ')' : ''}\nCałość: ${total.toFixed(1)} s · typowo: ${med.toFixed(1)} s · najdłużej: ${max.toFixed(1)} s`,
-               `Joined: ${ok} · no spot: ${full} · errors: ${err}${firstErr ? ' (' + firstErr + ')' : ''}\nTotal: ${total.toFixed(1)} s · typical: ${med.toFixed(1)} s · slowest: ${max.toFixed(1)} s`);
-  try { await B.commands.kickAll(); msg += L2('\nMiejsca zwolnione.', '\nSpots freed.'); } catch (e) { msg += '\n' + e.message; }
-  out.textContent = msg; $('ltRun').disabled = false;
+  let msg = L2(`Weszło: ${ok} · brak miejsca: ${full} · błędy: ${err}${firstErr ? ' (' + firstErr + ')' : ''}\nCałość: ${total.toFixed(1)} s · typowo: ${med.toFixed(1)} s · najdłużej: ${max.toFixed(1)} s · połączeń: ${conns}`,
+               `Joined: ${ok} · no spot: ${full} · errors: ${err}${firstErr ? ' (' + firstErr + ')' : ''}\nTotal: ${total.toFixed(1)} s · typical: ${med.toFixed(1)} s · slowest: ${max.toFixed(1)} s · connections: ${conns}`);
+  $('ltRun').disabled = false;
+  if (!play) {
+    try { await B.commands.kickAll(); msg += L2('\nMiejsca zwolnione.', '\nSpots freed.'); } catch (e) { msg += '\n' + e.message; }
+    out.textContent = msg; return;
+  }
+  out.textContent = msg + L2('\nWirtualni gracze czekają. Kliknij Start: będą zaznaczać obrazki i zgłaszać bingo.', '\nVirtual players are waiting. Click Start: they will mark pictures and call bingo.');
+  startSim(vps, epoch, msg);
+};
+
+function startSim(vps, epoch, header) {
+  for (const vp of vps) { vp.marks = {}; vp.seen = {}; vp.claimed = false; vp.react = vp.card.map(() => 1500 + Math.random() * 6500); vp.miss = vp.card.map(() => Math.random() < 0.08); }
+  sim = { vps, epoch, claims: 0, marked: 0 };
+  $('ltStop').style.display = '';
+  sim.timer = setInterval(async () => {
+    if (!G) return;
+    if (G.epoch !== sim.epoch) return stopSim(false);
+    const size = boardSize(G);
+    const tl = timeline(G, B.now());
+    const drawnIdx = new Map(G.order.map((id, i) => [id, i]));
+    const t = Date.now();
+    for (const vp of sim.vps) {
+      if (vp.gameId !== G.gameId) { // nowa gra: nowa plansza
+        vp.gameId = G.gameId; vp.card = makeCard(G.order, size); vp.marks = {}; vp.seen = {}; vp.claimed = false;
+        vp.react = vp.card.map(() => 1500 + Math.random() * 6500); vp.miss = vp.card.map(() => Math.random() < 0.08);
+        vp.vc.savePlayer(vp.token, { gameId: vp.gameId, card: vp.card }).catch(() => {});
+        continue;
+      }
+      if (G.status !== 'running' && G.status !== 'paused') continue;
+      vp.card.forEach((id, cell) => {
+        if (vp.marks[cell] || vp.miss[cell]) return;
+        const pos = drawnIdx.get(id);
+        if (pos == null || pos > tl.index) return;
+        if (!vp.seen[cell]) vp.seen[cell] = t;
+        if (t - vp.seen[cell] >= vp.react[cell]) { vp.marks[cell] = { valid: true }; sim.marked++; }
+      });
+      if (!vp.claimed) {
+        const line = findLine(vp.marks, size);
+        if (line) {
+          vp.claimed = true; sim.claims++;
+          vp.vc.sendClaim({ token: vp.token, pub: vp.pub, gameId: G.gameId, n: vp.n, name: vp.name, line, ids: line.map((c) => vp.card[c]) }).catch(() => { vp.claimed = false; sim.claims--; });
+        }
+      }
+    }
+    $('ltOut').textContent = header + L2(`\nSymulacja: ${sim.vps.length} graczy · zaznaczeń: ${sim.marked} · zgłoszonych bingo: ${sim.claims} · zatwierdzonych: ${G.winners.length}`,
+                                         `\nSimulation: ${sim.vps.length} players · marks: ${sim.marked} · bingo calls: ${sim.claims} · confirmed: ${G.winners.length}`);
+  }, 500);
+}
+async function stopSim(free = true) {
+  if (!sim) return;
+  clearInterval(sim.timer); sim = null; $('ltStop').style.display = 'none';
+  if (free) {
+    try { if (G.status === 'running' || G.status === 'paused') await B.commands.end(); await B.commands.kickAll(); $('ltOut').textContent += L2('\nSymulacja zatrzymana, miejsca zwolnione.', '\nSimulation stopped, spots freed.'); }
+    catch (e) { $('ltOut').textContent += '\n' + e.message; }
+  }
+}
+$('ltStop').onclick = () => stopSim(true);
+
+// ---------- raport Excel ----------
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = './js/xlsx.mini.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('xlsx')); document.head.appendChild(sc); });
+}
+const fmtTime = (ms) => (ms ? new Date(ms).toLocaleString(lang === 'pl' ? 'pl-PL' : 'en-GB') : '');
+function sheet(rows, widths) {
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = widths.map((w) => ({ wch: w }));
+  if (rows.length > 1) ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } }) };
+  return ws;
+}
+$('repDl').onclick = async () => {
+  const msg = $('repMsg');
+  msg.textContent = L2('Przygotowuję raport…', 'Preparing the report…');
+  try {
+    await loadXLSX();
+    const rounds = await B.loadRounds();
+    const pos = Object.fromEntries(G.images.map((im, i) => [im.id, i + 1]));
+    const lab = Object.fromEntries(G.images.map((im) => [im.id, im.name || im.file || '']));
+    const clean = (t) => String(t || '').replace(/^\d+[-_ .]*/, '').replace(/[-_]+/g, ' ').trim();
+    const picName = (d) => clean(d.label) || clean(lab[d.id]) || L2('Obrazek ', 'Picture ') + (pos[d.id] || '?');
+    if (G.startedAt && !rounds.some((r) => r.gameId === G.gameId)) { // runda w toku
+      const tl = timeline(G, B.now());
+      rounds.push({ gameId: G.gameId, startedAt: G.startedAt, endedAt: G.endedAt || 0, finished: G.status === 'finished', current: true,
+        size: boardSize(G), intervalMs: G.intervalMs, players: parseInt($('sPlayers').textContent, 10) || null, poolSize: G.order.length,
+        drawn: G.order.slice(0, Math.max(0, tl.index + 1)).map((id) => ({ id, label: '' })), winners: G.winners });
+    }
+    const players = await B.loadPlayers(G.epoch);
+    const st = (r) => (r.current && !r.finished ? L2('w trakcie', 'in progress') : r.finished ? L2('zakończona', 'finished') : L2('przerwana', 'interrupted'));
+    const mm = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+    const sum = [[L2('Runda', 'Round'), L2('Start', 'Start'), L2('Koniec', 'End'), L2('Status', 'Status'), L2('Plansza', 'Card'), L2('Czas obrazka (s)', 'Time per picture (s)'),
+      L2('Gracze', 'Players'), L2('Wylosowane obrazki', 'Pictures drawn'), L2('Liczba bingo', 'Bingo count'), L2('Pierwsze bingo przy obrazku', 'First bingo at picture'), L2('Pierwszy zwycięzca', 'First winner')]];
+    const win = [[L2('Runda', 'Round'), L2('Miejsce', 'Place'), L2('Imię i nazwisko', 'Name'), L2('Nr gracza', 'Player #'), L2('Godzina', 'Time'), L2('Przy obrazku nr', 'At picture #'), L2('Od startu (min:s)', 'From start (min:s)')]];
+    const draw = [[L2('Runda', 'Round'), L2('Kolejność', 'Order'), L2('Obrazek', 'Picture')]];
+    rounds.forEach((r, i) => {
+      const k = i + 1, w = r.winners || [];
+      sum.push([k, fmtTime(r.startedAt), fmtTime(r.endedAt), st(r), `${r.size}×${r.size}`, Math.round(r.intervalMs / 1000), r.players ?? '', (r.drawn || []).length, w.length,
+        w[0] ? (w[0].pic || '') : '', w[0] ? (w[0].name || L2('Gracz nr ', 'Player #') + w[0].n) : '']);
+      w.forEach((x, j) => win.push([k, j + 1, x.name || '', x.n, fmtTime(x.at), x.pic || '', r.startedAt ? mm(x.at - r.startedAt) : '']));
+      (r.drawn || []).forEach((d, j) => draw.push([k, j + 1, picName(d)]));
+    });
+    const curWin = new Set((G.winners || []).map((w) => w.n));
+    const pl = [[L2('Nr gracza', 'Player #'), L2('Imię i nazwisko', 'Name'), L2('Bingo w bieżącej rundzie', 'Bingo in current round'), L2('Gracz testowy', 'Test player')]];
+    players.forEach((p) => pl.push([p.n, p.name, curWin.has(p.n) ? L2('tak', 'yes') : '', p.test ? L2('tak', 'yes') : '']));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet(sum, [7, 20, 20, 12, 9, 12, 9, 12, 11, 14, 26]), L2('Podsumowanie', 'Summary'));
+    XLSX.utils.book_append_sheet(wb, sheet(win, [7, 8, 28, 10, 20, 12, 14]), L2('Zwycięzcy', 'Winners'));
+    XLSX.utils.book_append_sheet(wb, sheet(draw, [7, 10, 30]), L2('Losowanie', 'Draw'));
+    XLSX.utils.book_append_sheet(wb, sheet(pl, [10, 28, 18, 12]), L2('Gracze', 'Players'));
+    const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    XLSX.writeFile(wb, `Bingo ${L2('raport', 'report')} ${day}.xlsx`);
+    msg.textContent = L2(`Gotowe: ${rounds.length} rund, ${players.length} graczy.`, `Done: ${rounds.length} rounds, ${players.length} players.`);
+  } catch (e) { console.error(e); msg.textContent = L2('Nie udało się przygotować raportu: ', 'Could not prepare the report: ') + (e.code || e.message); }
+};
+$('repClear').onclick = async () => {
+  if (!confirm(L2('Usunąć historię wszystkich rund z raportu? Tego nie da się cofnąć.', 'Delete the history of all rounds from the report? This cannot be undone.'))) return;
+  try { const n = await B.clearRounds(); $('repMsg').textContent = L2(`Usunięto ${n} rund z historii.`, `Removed ${n} rounds from the history.`); }
+  catch (e) { $('repMsg').textContent = e.code || e.message; }
 };
 
 // upload
@@ -330,7 +485,7 @@ async function uploadFiles(list) {
     try {
       const thumb = await resizeImage(f, 240, 0.75, 60000);
       const big = await resizeImage(f, 1000, 0.82, 900000);
-      await B.addImage(packs, thumb, big);
+      await B.addImage(packs, thumb, big, f.name);
       done++;
     } catch (e) { console.warn(e); failed.push(f.name); }
   }

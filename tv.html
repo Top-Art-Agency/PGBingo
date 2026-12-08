@@ -65,6 +65,15 @@
   /* ekran startowy / koniec */
   .center { position: fixed; inset: 0; padding-top: 4vh; display: none; place-items: center; text-align: center; z-index: 5; }
   .center .logo { width: 10vh; height: 10vh; margin-bottom: 1.6vh; }
+  .brk { display: none; margin: 1.6vh 0 .6vh; }
+  .brk span { display: block; font-size: 3.2vh; color: var(--muted); font-weight: 700; }
+  .brk b { display: block; font-size: 13vh; line-height: 1.05; color: var(--sun); font-variant-numeric: tabular-nums; text-shadow: 0 0 3vh rgba(246,196,83,.35); }
+  #idle.breakon .brk { display: block; }
+  #idle.breakon .logo { display: none; }
+  #idle.breakon .bigqr { width: 27vh; margin-top: 1.6vh; }
+  #idle.breakon h1 { font-size: 7vh; }
+  .lastw { margin-top: 1.6vh; font-size: 2.6vh; color: var(--muted); }
+  .lastw b { color: var(--ink); }
   .center .xmas { color: var(--sun); font-size: 3.6vh; font-weight: 800; margin-top: 1.2vh; }
   .center.on { display: grid; }
   .center h1 { font-size: 9vh; font-weight: 900; line-height: 1; }
@@ -141,9 +150,11 @@
   <div>
     <img class="logo" src="logo.jpg" alt="" onerror="this.remove()"><h1>Christmas <b>BINGO</b></h1>
     <div class="xmas">Merry Christmas! 🎅</div>
+    <div class="brk" id="brk"><span>Next game in</span><b id="brkT">05:00</b></div>
     <p>Scan the code with your phone to get your card</p>
     <div class="bigqr"><div class="qrimg"></div></div>
     <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> players ready</span></div>
+    <div class="lastw" id="lastW"></div>
   </div>
 </div>
 
@@ -221,7 +232,7 @@ async function start(u) {
   await B.initGameIfMissing();
   B.watchGame(async (g) => {
     if (!g) return;
-    const first = !G; G = g;
+    const first = !G; G = g; B.trackRounds(g);
     if (g.packVersion !== thumbsVer) { thumbsVer = g.packVersion; thumbs = await B.loadThumbs(); }
     if (claimsFor !== g.gameId) { claimsOff && claimsOff(); claimsFor = g.gameId; claimsOff = B.watchClaims(g.gameId, B.processClaims); }
     // nowe bingo → komunikat (bez starych przy pierwszym wczytaniu)
@@ -290,6 +301,12 @@ function tick() {
     const frac = G.status === 'running' || G.status === 'paused' ? tl.remaining / G.intervalMs : 0;
     $('bar').style.transform = `scaleX(${Math.min(1, Math.max(0, frac))})`;
     if (tl.over && G.status === 'running' && Date.now() - lastFinishTry > 3000) { lastFinishTry = Date.now(); B.autoFinish(G); }
+    B.autoStartAfterBreak(G);
+    const left = G.status === 'idle' && G.breakUntil ? G.breakUntil - B.now() : 0;
+    $('idle').classList.toggle('breakon', left > 0);
+    if (left > 0) { const s = Math.ceil(left / 1000); const txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); if ($('brkT').textContent !== txt) $('brkT').textContent = txt; }
+    const lw = G.status === 'idle' && G.lastWinners && G.lastWinners.length ? G.lastWinners.slice(0, 6).map(winnerLabel).join(', ') : '';
+    if ($('lastW').dataset.v !== lw) { $('lastW').dataset.v = lw; $('lastW').innerHTML = lw ? '<span>🏆 Last round:</span> <b></b>' : ''; if (lw) $('lastW').querySelector('b').textContent = lw; }
   }
   requestAnimationFrame(tick);
 }

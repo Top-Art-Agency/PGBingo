@@ -53,6 +53,11 @@ service cloud.firestore {
         && request.resource.data.t == request.time;
     }
 
+    // historia rund do raportu: tylko organizator
+    match /rounds/{id} {
+      allow read, write: if isAdmin();
+    }
+
     // zgłoszenia bingo: tworzy telefon (raz), czyta i zatwierdza organizator (TV/panel)
     match /claims/{id} {
       allow create: if okToken(request.resource.data.token)
