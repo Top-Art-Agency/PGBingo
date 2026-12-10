@@ -1,7 +1,7 @@
 // Cała komunikacja z Firebase (Firestore + logowanie)
 import { firebaseConfig, adminEmail } from './config.js';
 import * as F from './firebase.js';
-import { rid, shuffle, timeline, drawnSet, boardSize, lines } from './game.js';
+import { rid, shuffle, timeline, drawnSet, boardSize, lines, picAt, keyGame, keyFrom } from './game.js';
 
 export const configured = !Object.values(firebaseConfig).some((v) => !v || String(v).includes('WKLEJ'));
 
@@ -15,7 +15,7 @@ const gameRef = () => F.doc(db, 'bingo', 'game');
 
 export const DEFAULTS = {
   status: 'idle', order: [], intervalMs: 10000, startAt: 0, pausedAt: null, finalIndex: null, startedAt: 0, endedAt: 0,
-  breakUntil: 0, autoStart: true, autoPlayers: 0, autoDelaySec: 30, autoFor: '', continuous: false, continuousGapSec: 10, autoEnded: false, lastWinners: [], tutorialOnBreak: false, tutorialAt: 0, phoneTutorial: false, phoneTutorialAt: 0,
+  breakUntil: 0, autoStart: true, autoPlayers: 0, autoDelaySec: 30, autoFor: '', continuous: false, continuousGapSec: 10, autoEnded: false, stream: false, lastWinners: [], tutorialOnBreak: false, tutorialAt: 0, phoneTutorial: false, phoneTutorialAt: 0,
   size: 5, maxPlayers: 400, requireName: false, pauseOnBingo: true, epoch: 1, winners: [], images: [], packVersion: 0,
 };
 
@@ -156,6 +156,10 @@ export const commands = {
   showPhoneTutorial: () => mutateGame(() => ({ phoneTutorialAt: now() })),
   settings: (s) => mutateGame((g) => {
     const p = { ...s };
+    if (s.stream != null && !!s.stream !== !!g.stream) {
+      if (g.status === 'running' || g.status === 'paused') throw new Error('You can switch non-stop play only before the game starts or after it ends.');
+      Object.assign(p, newGamePatch({ ...g, ...s }));
+    }
     if (s.size != null && s.size !== boardSize(g)) {
       if (g.status === 'running' || g.status === 'paused') throw new Error('You can change the card size only before the game starts or after it ends.');
       Object.assign(p, newGamePatch(g)); // nowe plansze w nowym rozmiarze
@@ -259,7 +263,7 @@ async function takeSlotOn(dbx, epoch, maxPlayers) {
 export const takeSlot = (epoch, maxPlayers) => takeSlotOn(db, epoch, maxPlayers);
 
 async function sendClaimOn(dbx, c) {
-  try { await F.setDoc(F.doc(dbx, 'claims', `${c.gameId}_${c.token}`), { ...c, at: F.serverTimestamp() }); }
+  try { await F.setDoc(F.doc(dbx, 'claims', `${c.gameId}_${c.token}`), { ...c, game: keyGame(c.gameId), at: F.serverTimestamp() }); }
   catch (e) { if (e.code !== 'permission-denied') throw e; } // już zgłoszone
 }
 
@@ -283,7 +287,7 @@ export const savePlayer = (uid, data) => F.setDoc(F.doc(db, 'players', uid), dat
 // ---------- bingo ----------
 export const sendClaim = (c) => sendClaimOn(db, c);
 export function watchClaims(gameId, cb) {
-  return F.onSnapshot(F.query(F.collection(db, 'claims'), F.where('gameId', '==', gameId)), (qs) => {
+  return F.onSnapshot(F.query(F.collection(db, 'claims'), F.where('game', '==', gameId)), (qs) => {
     const list = []; qs.forEach((d) => list.push(d.data())); cb(list);
   });
 }
@@ -300,14 +304,14 @@ export async function processClaims(claims) {
       const p = await getPlayer(c.token);
       await mutateGame((g) => {
         const size = boardSize(g);
-        if (g.gameId !== c.gameId || g.winners.some((w) => w.pub === c.pub)) return null;
+        if (g.gameId !== keyGame(c.gameId) || g.winners.some((w) => w.pub === c.pub && (w.ck || g.gameId) === c.gameId)) return null;
         if (!Array.isArray(c.line) || !Array.isArray(c.ids) || c.ids.length !== size) return null;
         if (!lines(size).some((l) => l.join() === c.line.join())) return null;
         if (!p || p.gameId !== c.gameId || !c.line.every((cell, i) => p.card[cell] === c.ids[i])) return null;
-        const drawn = drawnSet(g, timeline(g, now() + 1500));
+        const drawn = drawnSet(g, timeline(g, now() + 1500), keyFrom(c.gameId));
         if (!c.ids.every((id) => drawn.has(id))) return null;
-        const patch = { winners: [...g.winners, { pub: c.pub, n: p.n, name: p.name || c.name || '', at: now(), pic: timeline(g, now()).index + 1 }] };
-        if (g.pauseOnBingo && g.status === 'running') Object.assign(patch, { status: 'paused', pausedAt: now() });
+        const patch = { winners: [...g.winners, { pub: c.pub, ck: c.gameId, n: p.n, name: p.name || c.name || '', at: now(), pic: timeline(g, now()).index + 1 }] };
+        if (g.pauseOnBingo && !g.stream && g.status === 'running') Object.assign(patch, { status: 'paused', pausedAt: now() });
         return patch;
       });
     } catch (e) {
@@ -349,7 +353,7 @@ async function archive(g) {
   if (!g.startedAt || archived.has(g.gameId)) return;
   archived.add(g.gameId);
   const tl = timeline(g, g.status === 'finished' ? now() : (g.pausedAt || now()));
-  const drawn = g.order.slice(0, Math.max(0, tl.index + 1));
+  const drawn = []; for (let k = Math.max(0, tl.index - 1999); k <= tl.index; k++) drawn.push(picAt(g, k)); // non-stop: ostatnie 2000 losowań
   const label = Object.fromEntries(g.images.map((i) => [i.id, i.name || i.file || '']));
   let players = null;
   try { players = await countPlayers(g.epoch); } catch (_) {}

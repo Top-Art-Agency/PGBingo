@@ -50,11 +50,46 @@ export function timeline(g, now) {
   let index = Math.floor(el / g.intervalMs);
   let remaining = g.intervalMs - (el % g.intervalMs);
   let over = false;
+  if (g.stream) return { index, remaining, over, current: picAt(g, index) }; // tryb non-stop: losowanie bez końca
   if (index >= g.order.length) { index = g.order.length - 1; remaining = 0; over = true; }
   return { index, remaining, over, current: over ? null : g.order[index] };
 }
 
-export const drawnSet = (g, tl) => new Set(tl.index >= 0 ? g.order.slice(0, tl.index + 1) : []);
+// ---- tryb non-stop: po każdym pełnym przejściu puli obrazki są tasowane od nowa (deterministycznie, tak samo na każdym urządzeniu) ----
+const permCache = new Map();
+function seeded(str) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return () => { h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
+function cyclePerm(g, c) {
+  const key = g.gameId + ':' + c + ':' + g.order.length;
+  if (!permCache.has(key)) {
+    const rnd = seeded(key), a = g.order.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    const prevLast = cyclePermLast(g, c - 1);
+    if (a.length > 1 && a[0] === prevLast) [a[0], a[1]] = [a[1], a[0]]; // bez tego samego obrazka dwa razy z rzędu
+    if (permCache.size > 50) permCache.clear();
+    permCache.set(key, a);
+  }
+  return permCache.get(key);
+}
+const cyclePermLast = (g, c) => (c < 0 ? null : c === 0 ? g.order[g.order.length - 1] : cyclePerm(g, c)[g.order.length - 1]);
+/** Obrazek wylosowany jako k-ty (od 0) */
+export function picAt(g, k) {
+  const n = g.order.length; if (k < 0 || !n) return null;
+  if (!g.stream || k < n) return g.order[Math.min(k, n - 1)];
+  return cyclePerm(g, Math.floor(k / n))[k % n];
+}
+/** Klucz planszy: zwykła gra = gameId; non-stop = gameId~nr losowania, od którego plansza gra */
+export const cardKey = (g, from) => (g.stream ? `${g.gameId}~${Math.max(0, from)}` : g.gameId);
+export const keyGame = (k) => String(k || '').split('~')[0];
+export const keyFrom = (k) => (String(k || '').includes('~') ? parseInt(String(k).split('~')[1], 10) || 0 : 0);
+/** Obrazki wylosowane od losowania `from` do bieżącego (włącznie) */
+export function drawnSet(g, tl, from = 0) {
+  const s = new Set(); if (tl.index < 0) return s;
+  const n = g.order.length, a = Math.max(0, from), b = tl.index;
+  if (!g.stream) { for (let k = a; k <= Math.min(b, n - 1); k++) s.add(g.order[k]); return s; }
+  for (let k = Math.max(a, b - 3 * n); k <= b && s.size < n; k++) s.add(picAt(g, k));
+  return s;
+}
 
 /** Zmniejsza obrazek w przeglądarce i zwraca dataURL (WebP, a gdy przeglądarka nie umie, JPEG) */
 export async function resizeImage(file, max, quality, maxBytes) {
