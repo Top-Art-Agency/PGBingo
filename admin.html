@@ -166,6 +166,10 @@
         <label class="f">Time per picture (seconds)<input type="number" name="interval" min="3" max="120"></label>
         <label class="f">Number of spots (players)<input type="number" name="maxPlayers" min="1" max="2000"></label>
         <label class="c"><input type="checkbox" name="requireName"><span>Require first and last name<small>Players enter it on their phone and it is shown on the TV when they get bingo.</small></span></label>
+        <label class="f">Auto-start when this many players have joined<input type="number" name="autoPlayers" min="0" max="2000"><span class="hint">0 = off (you start the game with the button). Works once per game; after “New game” it waits for players again.</span></label>
+        <label class="f">Countdown before the auto-start (seconds)<input type="number" name="autoDelaySec" min="0" max="600"><span class="hint">The TV shows the countdown so more people can still join. 0 = start immediately.</span></label>
+        <label class="c"><input type="checkbox" name="continuous"><span>Play continuously<small>After a bingo the round goes on. When all pictures have been shown, a new round with new cards starts by itself after a short countdown.</small></span></label>
+        <label class="f">Break between rounds in continuous play (seconds)<input type="number" name="continuousGapSec" min="3" max="600"></label>
         <label class="c"><input type="checkbox" name="pauseOnBingo"><span>Pause after each bingo<small>The draw stops when someone wins. Resume with the button.</small></span></label>
         <button class="primary">Save settings</button>
         <span class="hint" id="setMsg"></span>
@@ -196,7 +200,7 @@
     </section>
   </div>
 </main>
-<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v10 · Christmas · PL/EN · 4×4–6×6 · 400+</div>
+<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v12 · continuous · auto-start · PL/EN · 4×4–6×6 · 400+</div>
 </div>
 
 <script type="module" src="./js/i18n.js"></script>
@@ -238,8 +242,8 @@ async function start(u) {
 }
 
 async function pollCount() {
-  try { if (G) { $('sPlayers').textContent = await B.countPlayers(G.epoch); } } catch (_) {}
-  setTimeout(pollCount, 5000);
+  try { if (G) { const n = await B.countPlayers(G.epoch); $('sPlayers').textContent = n; B.autoStartOnPlayers(G, n); } } catch (_) {}
+  setTimeout(pollCount, G && G.status === 'idle' && G.autoPlayers ? 3000 : 5000);
 }
 
 function cmd(name, confirmText) {
@@ -261,9 +265,11 @@ function tickStatus() {
   const tl = timeline(G, B.now());
   $('sDrawn').textContent = Math.max(0, tl.index + 1) + ' / ' + G.order.length;
   if (tl.over && G.status === 'running' && Date.now() - lastFinishTry > 3000) { lastFinishTry = Date.now(); B.autoFinish(G); }
-  B.autoStartAfterBreak(G);
+  B.autoStartAfterBreak(G); B.autoContinue(G);
   const left = G.breakUntil ? G.breakUntil - B.now() : 0;
-  $('brState').textContent = G.status === 'idle' && left > 0 ? L2(`Następna gra za ${mmss(left)}`, `Next game in ${mmss(left)}`) + (G.autoStart ? L2(' · start automatyczny', ' · starts automatically') : '') : '';
+  const waitPl = G.status === 'idle' && G.autoPlayers && G.autoFor !== G.gameId && !(left > 0);
+  $('brState').textContent = G.status === 'idle' && left > 0 ? L2(`Następna gra za ${mmss(left)}`, `Next game in ${mmss(left)}`) + (G.autoStart ? L2(' · start automatyczny', ' · starts automatically') : '')
+    : waitPl ? L2(`Czekam na graczy: ${$('sPlayers').textContent} / ${G.autoPlayers} · potem start automatyczny`, `Waiting for players: ${$('sPlayers').textContent} / ${G.autoPlayers} · then auto-start`) : '';
   $('brStart').disabled = G.status === 'running' || G.status === 'paused';
   $('brCancel').disabled = !(left > 0);
   $('tutBreak').checked = !!G.tutorialOnBreak;
@@ -305,6 +311,8 @@ function fillSettings() {
   const f = $('settings');
   f.size.value = String(G.size || 5); f.interval.value = Math.round(G.intervalMs / 1000); f.maxPlayers.value = G.maxPlayers;
   f.requireName.checked = G.requireName; f.pauseOnBingo.checked = G.pauseOnBingo;
+  f.continuous.checked = !!G.continuous; f.continuousGapSec.value = G.continuousGapSec || 10;
+  f.autoPlayers.value = G.autoPlayers || 0; f.autoDelaySec.value = G.autoDelaySec ?? 30;
 }
 $('settings').onsubmit = (e) => {
   e.preventDefault(); const f = e.target;
@@ -312,6 +320,8 @@ $('settings').onsubmit = (e) => {
     intervalMs: Math.min(120, Math.max(3, parseInt(f.interval.value, 10) || 10)) * 1000,
     maxPlayers: Math.min(2000, Math.max(1, parseInt(f.maxPlayers.value, 10) || 400)),
     requireName: f.requireName.checked, pauseOnBingo: f.pauseOnBingo.checked, size: parseInt(f.size.value, 10),
+    continuous: f.continuous.checked, continuousGapSec: Math.min(600, Math.max(3, parseInt(f.continuousGapSec.value, 10) || 10)),
+    autoPlayers: Math.min(2000, Math.max(0, parseInt(f.autoPlayers.value, 10) || 0)), autoDelaySec: Math.min(600, Math.max(0, parseInt(f.autoDelaySec.value, 10) || 0)),
   };
   B.commands.settings(s).then(() => { $('setMsg').textContent = ' Saved ✓'; setTimeout(() => ($('setMsg').textContent = ''), 2000); })
     .catch((err) => { $('setMsg').textContent = ' ' + err.message; });

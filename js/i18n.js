@@ -68,7 +68,14 @@ const EXACT = {
   'Virtual players play the game': 'Wirtualni gracze grają',
   'They stay in, mark pictures with a human-like delay (and sometimes miss one) and call bingo. Click Start to play.': 'Zostają w grze, zaznaczają obrazki z opóźnieniem jak ludzie (czasem coś przegapią) i zgłaszają bingo. Kliknij Start, żeby grali.',
   'Stop simulation and free spots': 'Zatrzymaj symulację i zwolnij miejsca',
-  'Next game in': 'Następna gra za', '🏆 Last round:': '🏆 Ostatnia runda:',
+  'Next game in': 'Następna gra za',
+  'Play continuously': 'Gra ciągła',
+  'After a bingo the round goes on. When all pictures have been shown, a new round with new cards starts by itself after a short countdown.': 'Po bingo runda leci dalej. Gdy pokażą się wszystkie obrazki, po krótkim odliczaniu sama rusza nowa runda z nowymi planszami.',
+  'Break between rounds in continuous play (seconds)': 'Przerwa między rundami w grze ciągłej (sekundy)',
+  'Auto-start when this many players have joined': 'Start automatyczny, gdy dołączy tylu graczy',
+  '0 = off (you start the game with the button). Works once per game; after “New game” it waits for players again.': '0 = wyłączone (grę startujesz przyciskiem). Działa raz na grę; po „Nowa gra” znowu czeka na graczy.',
+  'Countdown before the auto-start (seconds)': 'Odliczanie przed startem automatycznym (sekundy)',
+  'The TV shows the countdown so more people can still join. 0 = start immediately.': 'TV pokazuje odliczanie, żeby kolejne osoby zdążyły dołączyć. 0 = start od razu.', '🏆 Last round:': '🏆 Ostatnia runda:',
   'Break before the next game': 'Przerwa przed następną grą', '⏱ Start timer': '⏱ Włącz minutnik', 'Cancel timer': 'Anuluj minutnik',
   'Start the game automatically when the timer ends': 'Uruchom grę automatycznie po zakończeniu odliczania', 'min': 'min',
   'End the game first.': 'Najpierw zakończ grę.',
@@ -100,6 +107,7 @@ const EXACT = {
 // Zdania z liczbami albo sklejane z innymi (zamiana wewnątrz tekstu)
 const PATTERNS = [
   [/Player #(\d+)/g, 'Gracz nr $1'],
+  [/^The game starts automatically when (\d+) players join$/, 'Gra wystartuje sama, gdy dołączy $1 graczy'],
   [/^Test (\d+)$/, 'Test $1'],
   [/At least (\d+) pictures are needed for a (\d)×(\d) card \(you have (\d+)\)\./g, 'Potrzeba co najmniej $1 obrazków do planszy $2×$3 (jest $4).'],
   [/The game needs at least (\d+) pictures \((\d)×(\d) card\)\. (\d+) more needed\./g, 'Do gry potrzeba co najmniej $1 obrazków (plansza $2×$3). Brakuje $4.'],

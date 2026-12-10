@@ -15,7 +15,7 @@ const gameRef = () => F.doc(db, 'bingo', 'game');
 
 export const DEFAULTS = {
   status: 'idle', order: [], intervalMs: 10000, startAt: 0, pausedAt: null, finalIndex: null, startedAt: 0, endedAt: 0,
-  breakUntil: 0, autoStart: true, lastWinners: [], tutorialOnBreak: false, tutorialAt: 0, phoneTutorial: false, phoneTutorialAt: 0,
+  breakUntil: 0, autoStart: true, autoPlayers: 0, autoDelaySec: 30, autoFor: '', continuous: false, continuousGapSec: 10, autoEnded: false, lastWinners: [], tutorialOnBreak: false, tutorialAt: 0, phoneTutorial: false, phoneTutorialAt: 0,
   size: 5, maxPlayers: 400, requireName: false, pauseOnBingo: true, epoch: 1, winners: [], images: [], packVersion: 0,
 };
 
@@ -120,7 +120,7 @@ export const commands = {
   }),
   end: () => mutateGame((g) => {
     if (g.status !== 'running' && g.status !== 'paused') throw new Error('The game is not running.');
-    return { status: 'finished', finalIndex: timeline(g, now()).index, endedAt: now() };
+    return { status: 'finished', finalIndex: timeline(g, now()).index, endedAt: now(), autoEnded: false };
   }),
   kickAll: () => mutateGame((g) => {
     if (g.status === 'running') throw new Error('Pause or end the game first.');
@@ -134,6 +134,20 @@ export const commands = {
     return p;
   }),
   cancelBreak: () => mutateGame(() => ({ breakUntil: 0 })),
+  /** Gra ciągła: runda skończyła się sama (wszystkie obrazki) → nowe plansze i minutnik do następnej rundy */
+  continueNext: () => mutateGame((g) => {
+    if (g.status !== 'finished' || !g.continuous || !g.autoEnded) return null;
+    needImages(g);
+    return { ...newGamePatch(g), breakUntil: now() + Math.max(3, g.continuousGapSec || 10) * 1000, autoStart: true, autoEnded: false };
+  }),
+  /** Start automatyczny po dołączeniu N graczy: raz na grę (autoFor = gameId), z minutnikiem albo od razu */
+  autoPlayersStart: (count) => mutateGame((g) => {
+    if (g.status !== 'idle' || !g.autoPlayers || count < g.autoPlayers || g.autoFor === g.gameId || (g.breakUntil && g.breakUntil > now())) return null;
+    needImages(g);
+    const d = Math.max(0, g.autoDelaySec || 0);
+    if (!d) return { status: 'running', startAt: now(), startedAt: now(), pausedAt: null, breakUntil: 0, autoFor: g.gameId };
+    return { breakUntil: now() + d * 1000, autoStart: true, autoFor: g.gameId };
+  }),
   showTutorial: () => mutateGame((g) => {
     if (g.status === 'running') throw new Error('Pause or end the game first.');
     return { tutorialAt: now() };
@@ -162,7 +176,7 @@ export function autoFinish(g) {
   if (g.status !== 'running') return;
   const tl = timeline(g, now());
   if (!tl.over) return;
-  return mutateGame((x) => (x.status === 'running' && timeline(x, now()).over ? { status: 'finished', finalIndex: x.order.length - 1, endedAt: now() } : null)).catch(() => {});
+  return mutateGame((x) => (x.status === 'running' && timeline(x, now()).over ? { status: 'finished', finalIndex: x.order.length - 1, endedAt: now(), autoEnded: true } : null)).catch(() => {});
 }
 
 // ---------- obrazki ----------
@@ -301,6 +315,23 @@ export async function processClaims(claims) {
       clearTimeout(retryTimer); retryTimer = setTimeout(() => processClaims(lastClaims), 1500 + Math.random() * 2000);
     }
   }
+}
+
+/** TV/panel: gdy liczba graczy osiągnie próg z ustawień, uruchamia start (transakcja pilnuje, żeby zadziałało raz) */
+let autoPlTried = '';
+export function autoStartOnPlayers(g, count) {
+  if (!g || g.status !== 'idle' || !g.autoPlayers || count < g.autoPlayers || g.autoFor === g.gameId || autoPlTried === g.gameId) return;
+  if (g.breakUntil && g.breakUntil > now()) return; // trwa już ręczny minutnik
+  autoPlTried = g.gameId;
+  commands.autoPlayersStart(count).catch(() => { autoPlTried = ''; });
+}
+
+/** TV/panel: w trybie ciągłym po samoczynnym końcu rundy przygotowuje następną (chwilę później, żeby runda trafiła do raportu) */
+let contTried = '';
+export function autoContinue(g) {
+  if (g.status !== 'finished' || !g.continuous || !g.autoEnded || contTried === g.gameId || now() - g.endedAt < 1500) return;
+  contTried = g.gameId;
+  commands.continueNext().catch(() => { contTried = ''; });
 }
 
 /** Po zerze minutnika TV/panel startuje grę (transakcja pilnuje, żeby wystartowała tylko raz) */

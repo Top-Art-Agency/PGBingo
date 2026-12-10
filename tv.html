@@ -122,6 +122,8 @@
   .langsw { display: inline-flex; border: 1px solid rgba(127,127,127,.5); border-radius: 8px; overflow: hidden; vertical-align: middle; }
   .langsw button { background: transparent; border: 0; border-radius: 0; color: inherit; font: inherit; font-size: 12px; font-weight: 700; padding: 4px 9px; cursor: pointer; opacity: .65; margin: 0; width: auto; flex: none; }
   .langsw button.on { background: rgba(127,127,127,.3); opacity: 1; }
+.autopl { margin-top: 14px; font-size: 26px; font-weight: 800; color: var(--sun); }
+.autopl:empty { display: none; }
 </style>
 </head>
 <body data-snow="110">
@@ -162,6 +164,7 @@
     <p>Scan the code with your phone to get your card</p>
     <div class="bigqr"><div class="qrimg"></div></div>
     <div class="count"><b class="pc">0</b><span>/ <span class="pm">400</span> players ready</span></div>
+    <div class="autopl" id="autoPl"></div>
     <div class="lastw" id="lastW"></div>
   </div>
 </div>
@@ -261,8 +264,8 @@ async function start(u) {
 }
 
 async function pollCount() {
-  try { if (G) setCount(await B.countPlayers(G.epoch), G.maxPlayers); } catch (_) {}
-  setTimeout(pollCount, 5000);
+  try { if (G) { const n = await B.countPlayers(G.epoch); setCount(n, G.maxPlayers); B.autoStartOnPlayers(G, n); } } catch (_) {}
+  setTimeout(pollCount, G && G.status === 'idle' && G.autoPlayers ? 3000 : 5000);
 }
 function setCount(n, max) {
   document.querySelectorAll('.pc').forEach((e) => (e.textContent = n));
@@ -317,11 +320,13 @@ function tick() {
     const frac = G.status === 'running' || G.status === 'paused' ? tl.remaining / G.intervalMs : 0;
     $('bar').style.transform = `scaleX(${Math.min(1, Math.max(0, frac))})`;
     if (tl.over && G.status === 'running' && Date.now() - lastFinishTry > 3000) { lastFinishTry = Date.now(); B.autoFinish(G); }
-    B.autoStartAfterBreak(G);
+    B.autoStartAfterBreak(G); B.autoContinue(G);
     tutorialTick();
     const left = G.status === 'idle' && G.breakUntil ? G.breakUntil - B.now() : 0;
     $('idle').classList.toggle('breakon', left > 0);
     if (left > 0) { const s = Math.ceil(left / 1000); const txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); if ($('brkT').textContent !== txt) $('brkT').textContent = txt; }
+    const ap = G.status === 'idle' && G.autoPlayers && G.autoFor !== G.gameId && !(left > 0) ? String(G.autoPlayers) : '';
+    if ($('autoPl').dataset.v !== ap) { $('autoPl').dataset.v = ap; $('autoPl').textContent = ap ? `The game starts automatically when ${ap} players join` : ''; }
     const lw = G.status === 'idle' && G.lastWinners && G.lastWinners.length ? G.lastWinners.slice(0, 6).map(winnerLabel).join(', ') : '';
     if ($('lastW').dataset.v !== lw) { $('lastW').dataset.v = lw; $('lastW').innerHTML = lw ? '<span>🏆 Last round:</span> <b></b>' : ''; if (lw) $('lastW').querySelector('b').textContent = lw; }
   }
