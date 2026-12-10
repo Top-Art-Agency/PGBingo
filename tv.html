@@ -220,7 +220,7 @@
 <script type="module" src="./js/i18n.js"></script>
 <script type="module">
 import * as B from './js/backend.js';
-import { timeline } from './js/game.js';
+import { timeline, picAt } from './js/game.js';
 import { lang } from './js/i18n.js';
 import qrcode from './js/qrcode.js';
 
@@ -255,8 +255,9 @@ async function start(u) {
     if (g.packVersion !== thumbsVer) { thumbsVer = g.packVersion; thumbs = await B.loadThumbs(); }
     if (claimsFor !== g.gameId) { claimsOff && claimsOff(); claimsFor = g.gameId; claimsOff = B.watchClaims(g.gameId, B.processClaims); }
     // nowe bingo → komunikat (bez starych przy pierwszym wczytaniu)
-    if (first || !seenWinners || seenWinners.gid !== g.gameId) seenWinners = { gid: g.gameId, set: new Set(first ? g.winners.map((w) => w.pub) : []) };
-    for (const w of g.winners) if (!seenWinners.set.has(w.pub)) { seenWinners.set.add(w.pub); showBingo(w); }
+    const wk = (w) => w.pub + '|' + (w.ck || '') + '|' + w.at;
+    if (first || !seenWinners || seenWinners.gid !== g.gameId) seenWinners = { gid: g.gameId, set: new Set(first ? g.winners.map(wk) : []) };
+    for (const w of g.winners) if (!seenWinners.set.has(wk(w))) { seenWinners.set.add(wk(w)); showBingo(w); }
     renderStatic();
   }, () => { $('status').textContent = 'No connection…'; });
   pollCount();
@@ -282,7 +283,7 @@ function renderStatic() {
   const st = $('status');
   st.className = 'status' + (g.status === 'running' ? ' live' : '');
   st.textContent = { idle: 'Waiting to start', running: 'Live', paused: 'Paused', finished: 'Finished' }[g.status];
-  $('tot').textContent = g.order.length;
+  $('tot').textContent = g.stream ? '∞' : g.order.length;
   const list = (el, items) => {
     el.innerHTML = '';
     items.forEach((w, i) => { const li = document.createElement('li'); const em = document.createElement('em'); em.textContent = '#' + (i + 1); li.append(em, document.createTextNode(winnerLabel(w))); el.appendChild(li); });
@@ -304,7 +305,7 @@ function tick() {
       else {
         img.src = thumbs[id] || ''; img.style.visibility = 'visible'; // od razu miniatura, potem ostra wersja
         B.getBig(id).then((d) => { if (d && lastCurrent === id) img.src = d; });
-        const next = G.order[tl.index + 1]; if (next) B.getBig(next);
+        const next = picAt(G, tl.index + 1); if (next) B.getBig(next);
         const meta = G.images.find((i) => i.id === id); $('caption').textContent = meta ? meta.name : '';
         const c = $('card'); c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
       }
@@ -313,14 +314,14 @@ function tick() {
       lastIndex = tl.index;
       $('idx').textContent = Math.max(0, tl.index + 1);
       const rec = $('recent'); rec.innerHTML = '';
-      const prev = tl.index > 0 ? G.order.slice(Math.max(0, tl.index - 3), tl.index).reverse() : [];
+      const prev = []; for (let k = tl.index - 1; k >= Math.max(0, tl.index - 3); k--) prev.push(picAt(G, k));
       for (const id of prev) { const d = document.createElement('div'); const im = new Image(); im.src = thumbs[id] || ''; d.appendChild(im); rec.appendChild(d); }
       if (!prev.length) rec.innerHTML = '<span class="empty">Nothing yet</span>';
     }
     const frac = G.status === 'running' || G.status === 'paused' ? tl.remaining / G.intervalMs : 0;
     $('bar').style.transform = `scaleX(${Math.min(1, Math.max(0, frac))})`;
     if (tl.over && G.status === 'running' && Date.now() - lastFinishTry > 3000) { lastFinishTry = Date.now(); B.autoFinish(G); }
-    B.autoStartAfterBreak(G); B.autoContinue(G);
+    B.autoStartAfterBreak(G);
     tutorialTick();
     const left = G.status === 'idle' && G.breakUntil ? G.breakUntil - B.now() : 0;
     $('idle').classList.toggle('breakon', left > 0);

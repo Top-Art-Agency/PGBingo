@@ -149,6 +149,7 @@
     <h1>BINGO!</h1>
     <p id="bingoText">5 in a row! Your bingo is on the TV screen.</p>
     <button id="bingoClose">Show my card</button>
+    <button id="newCard" style="display:none;margin-top:10px">🎟 New card – play on</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -157,7 +158,7 @@
 <script type="module" src="./js/i18n.js"></script>
 <script type="module">
 import * as B from './js/backend.js';
-import { makeCard, findLine, timeline, boardSize } from './js/game.js';
+import { makeCard, findLine, timeline, boardSize, drawnSet, cardKey, keyGame, keyFrom } from './js/game.js';
 import { lang, t } from './js/i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -203,32 +204,36 @@ async function ensureJoined() {
       await B.savePlayer(uid, P);
     }
     const n = boardSize(g) ** 2;
-    if (P.gameId !== g.gameId || !P.card || P.card.length !== n) {
-      P.gameId = g.gameId; P.card = makeCard(g.order, boardSize(g));
+    if (keyGame(P.gameId) !== g.gameId || !P.card || P.card.length !== n || (!g.stream && P.gameId !== g.gameId) || (g.stream && !String(P.gameId).includes('~'))) {
+      P.gameId = cardKey(g, timeline(g, B.now()).index); P.card = makeCard(g.order, boardSize(g));
       await B.savePlayer(uid, { gameId: P.gameId, card: P.card });
     }
     hideMessage();
-    marks = store.get('bingo_marks_' + g.gameId) || {};
+    marks = store.get('bingo_marks_' + P.gameId) || {};
   } finally { joining = false; }
 }
 
 let builtFor = null;
 function render() {
-  if (!G || !P || !P.card || P.gameId !== G.gameId) return;
-  const me = G.winners.find((w) => w.pub === pub);
+  if (!G || !P || !P.card || keyGame(P.gameId) !== G.gameId) return;
+  const CK = P.gameId;
+  const me = G.winners.find((w) => w.pub === pub && (w.ck || G.gameId) === CK);
+  $('newCard').style.display = G.stream && me ? '' : 'none';
+  if (G.stream && me && !autoNew) autoNew = setTimeout(() => { autoNew = null; newCard(); }, 30000); // nowa plansza sama po 30 s
   $('tag').textContent = P.name ? P.name : 'Player #' + P.n;
   $('nameScreen').classList.toggle('on', G.requireName && !P.name);
   maybeTutorial();
 
   const tl = timeline(G, B.now());
-  const claimed = store.get('bingo_claim_' + G.gameId);
+  const claimed = store.get('bingo_claim_' + CK);
   const hints = {
     idle: ['The game has not started yet. <b>Watch the TV screen.</b>', false],
     running: ['See the picture on TV? <b>Find it and tap it.</b>', true],
     paused: ['Game paused. You can still mark pictures already shown.', false],
     finished: ['Game over. Thanks for playing!', false],
   };
-  if (me) setHint('<b>You have BINGO! 🎉</b> You are on the TV.', true);
+  if (me && G.stream) setHint('<b>You have BINGO! 🎉</b> You are on the TV. <b>A new card is on its way.</b>', true);
+  else if (me) setHint('<b>You have BINGO! 🎉</b> You are on the TV.', true);
   else if (claimed) setHint('<b>BINGO!</b> Checking on the TV…', true);
   else if (G.status === 'idle' && G.breakUntil && G.breakUntil > B.now()) {
     const s = Math.ceil((G.breakUntil - B.now()) / 1000);
@@ -236,7 +241,7 @@ function render() {
   }
   else setHint(...(tl.over && G.status === 'running' ? hints.finished : hints[G.status] || hints.idle));
 
-  const grid = $('grid'), key = G.gameId + P.card.join() + thumbsVer;
+  const grid = $('grid'), key = CK + P.card.join() + thumbsVer;
   if (builtFor !== key) {
     builtFor = key; grid.innerHTML = '';
     const size = Math.round(Math.sqrt(P.card.length));
@@ -258,7 +263,7 @@ function render() {
     d.classList.toggle('win', line.has(+d.dataset.i));
   });
   if (!claimed) $('bingo').classList.remove('on'); // nowa gra: zamknij BINGO z poprzedniej
-  if (claimed && bingoShownFor !== G.gameId) { bingoShownFor = G.gameId; $('bingo').classList.add('on'); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); }
+  if (claimed && bingoShownFor !== CK) { bingoShownFor = CK; $('bingo').classList.add('on'); navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); }
 }
 
 function ask(i) {
@@ -273,27 +278,37 @@ $('confirm').onclick = async () => {
   const i = pending; pending = null; $('sheet').classList.remove('on');
   if (marks[i]) return;
   const tl = timeline(G, B.now());
-  const pos = G.order.indexOf(P.card[i]);
-  const valid = pos >= 0 && pos <= tl.index;
+  const valid = drawnSet(G, tl, keyFrom(P.gameId)).has(P.card[i]);
   marks[i] = { valid };
-  store.set('bingo_marks_' + G.gameId, marks); // marks are permanent
+  store.set('bingo_marks_' + P.gameId, marks); // marks are permanent
   if (!valid) toast('That picture has not been shown yet. The mark stays.');
   const line = findLine(marks, boardSize(G));
-  if (line && !store.get('bingo_claim_' + G.gameId)) {
-    store.set('bingo_claim_' + G.gameId, { line });
+  if (line && !store.get('bingo_claim_' + P.gameId)) {
+    store.set('bingo_claim_' + P.gameId, { line });
     busy = true;
-    try { await B.sendClaim({ token: uid, pub, gameId: G.gameId, n: P.n, name: P.name || '', line, ids: line.map((c) => P.card[c]) }); }
+    try { await B.sendClaim({ token: uid, pub, gameId: P.gameId, n: P.n, name: P.name || '', line, ids: line.map((c) => P.card[c]) }); }
     catch (e) { toast('No connection, will resend your bingo'); setTimeout(resendClaim, 3000); }
     busy = false;
   }
   render();
 };
 async function resendClaim() {
-  const c = G && store.get('bingo_claim_' + G.gameId); if (!c) return;
-  try { await B.sendClaim({ token: uid, pub, gameId: G.gameId, n: P.n, name: P.name || '', line: c.line, ids: c.line.map((x) => P.card[x]) }); }
+  const c = G && P && store.get('bingo_claim_' + P.gameId); if (!c) return;
+  try { await B.sendClaim({ token: uid, pub, gameId: P.gameId, n: P.n, name: P.name || '', line: c.line, ids: c.line.map((x) => P.card[x]) }); }
   catch (_) { setTimeout(resendClaim, 3000); }
 }
 $('bingoClose').onclick = () => $('bingo').classList.remove('on');
+// non-stop: po bingo nowa plansza, grająca od bieżącego obrazka
+let autoNew = null;
+async function newCard() {
+  if (!G || !G.stream || !P) return;
+  clearTimeout(autoNew); autoNew = null;
+  P.gameId = cardKey(G, timeline(G, B.now()).index); P.card = makeCard(G.order, boardSize(G)); marks = {};
+  $('bingo').classList.remove('on'); bingoShownFor = null;
+  try { await B.savePlayer(uid, { gameId: P.gameId, card: P.card }); } catch (_) {}
+  render(); toast('New card! Look for the next pictures on the TV.');
+}
+$('newCard').onclick = newCard;
 
 // ---------- instrukcja na telefonie ----------
 let tIdx = 0;

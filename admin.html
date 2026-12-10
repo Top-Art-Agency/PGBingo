@@ -168,8 +168,7 @@
         <label class="c"><input type="checkbox" name="requireName"><span>Require first and last name<small>Players enter it on their phone and it is shown on the TV when they get bingo.</small></span></label>
         <label class="f">Auto-start when this many players have joined<input type="number" name="autoPlayers" min="0" max="2000"><span class="hint">0 = off (you start the game with the button). Works once per game; after “New game” it waits for players again.</span></label>
         <label class="f">Countdown before the auto-start (seconds)<input type="number" name="autoDelaySec" min="0" max="600"><span class="hint">The TV shows the countdown so more people can still join. 0 = start immediately.</span></label>
-        <label class="c"><input type="checkbox" name="continuous"><span>Play continuously<small>After a bingo the round goes on. When all pictures have been shown, a new round with new cards starts by itself after a short countdown.</small></span></label>
-        <label class="f">Break between rounds in continuous play (seconds)<input type="number" name="continuousGapSec" min="3" max="600"></label>
+        <label class="c"><input type="checkbox" name="stream"><span>Non-stop play (no rounds)<small>Pictures keep coming without end. Anyone can join at any time and plays a fresh card from that moment. After a bingo the winner appears on the TV, gets a new card, and the game goes on. Can be switched only before the game starts.</small></span></label>
         <label class="c"><input type="checkbox" name="pauseOnBingo"><span>Pause after each bingo<small>The draw stops when someone wins. Resume with the button.</small></span></label>
         <button class="primary">Save settings</button>
         <span class="hint" id="setMsg"></span>
@@ -200,13 +199,13 @@
     </section>
   </div>
 </main>
-<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v12 · continuous · auto-start · PL/EN · 4×4–6×6 · 400+</div>
+<div id="ver" style="text-align:center;color:#9a96b8;font-size:12px;padding:0 0 24px">v13 · non-stop · auto-start · PL/EN · 4×4–6×6 · 400+</div>
 </div>
 
 <script type="module" src="./js/i18n.js"></script>
 <script type="module">
 import * as B from './js/backend.js';
-import { resizeImage, timeline, rid, makeCard, boardSize, findLine } from './js/game.js';
+import { resizeImage, timeline, rid, makeCard, boardSize, findLine, drawnSet, cardKey, keyGame, keyFrom, picAt } from './js/game.js';
 import { lang } from './js/i18n.js';
 import qrcode from './js/qrcode.js';
 
@@ -263,9 +262,9 @@ const label = { idle: 'Waiting to start', running: 'Running', paused: 'Paused', 
 function tickStatus() {
   if (!G) return;
   const tl = timeline(G, B.now());
-  $('sDrawn').textContent = Math.max(0, tl.index + 1) + ' / ' + G.order.length;
+  $('sDrawn').textContent = Math.max(0, tl.index + 1) + (G.stream ? ' · non-stop' : ' / ' + G.order.length);
   if (tl.over && G.status === 'running' && Date.now() - lastFinishTry > 3000) { lastFinishTry = Date.now(); B.autoFinish(G); }
-  B.autoStartAfterBreak(G); B.autoContinue(G);
+  B.autoStartAfterBreak(G);
   const left = G.breakUntil ? G.breakUntil - B.now() : 0;
   const waitPl = G.status === 'idle' && G.autoPlayers && G.autoFor !== G.gameId && !(left > 0);
   $('brState').textContent = G.status === 'idle' && left > 0 ? L2(`Następna gra za ${mmss(left)}`, `Next game in ${mmss(left)}`) + (G.autoStart ? L2(' · start automatyczny', ' · starts automatically') : '')
@@ -311,7 +310,7 @@ function fillSettings() {
   const f = $('settings');
   f.size.value = String(G.size || 5); f.interval.value = Math.round(G.intervalMs / 1000); f.maxPlayers.value = G.maxPlayers;
   f.requireName.checked = G.requireName; f.pauseOnBingo.checked = G.pauseOnBingo;
-  f.continuous.checked = !!G.continuous; f.continuousGapSec.value = G.continuousGapSec || 10;
+  f.stream.checked = !!G.stream;
   f.autoPlayers.value = G.autoPlayers || 0; f.autoDelaySec.value = G.autoDelaySec ?? 30;
 }
 $('settings').onsubmit = (e) => {
@@ -320,7 +319,7 @@ $('settings').onsubmit = (e) => {
     intervalMs: Math.min(120, Math.max(3, parseInt(f.interval.value, 10) || 10)) * 1000,
     maxPlayers: Math.min(2000, Math.max(1, parseInt(f.maxPlayers.value, 10) || 400)),
     requireName: f.requireName.checked, pauseOnBingo: f.pauseOnBingo.checked, size: parseInt(f.size.value, 10),
-    continuous: f.continuous.checked, continuousGapSec: Math.min(600, Math.max(3, parseInt(f.continuousGapSec.value, 10) || 10)),
+    stream: f.stream.checked,
     autoPlayers: Math.min(2000, Math.max(0, parseInt(f.autoPlayers.value, 10) || 0)), autoDelaySec: Math.min(600, Math.max(0, parseInt(f.autoDelaySec.value, 10) || 0)),
   };
   B.commands.settings(s).then(() => { $('setMsg').textContent = ' Saved ✓'; setTimeout(() => ($('setMsg').textContent = ''), 2000); })
@@ -376,7 +375,7 @@ $('ltRun').onclick = async () => {
     try {
       const slot = await vc.takeSlot(epoch, G.maxPlayers);
       if (!slot) { full++; return; }
-      const vp = { vc, token: 'test' + rid(22), pub: rid(10), n: slot, name: 'Test ' + slot, gameId: G.gameId, card: makeCard(G.order, boardSize(G)) };
+      const vp = { vc, token: 'test' + rid(22), pub: rid(10), n: slot, name: 'Test ' + slot, gameId: cardKey(G, 0), card: makeCard(G.order, boardSize(G)) };
       await vc.savePlayer(vp.token, { epoch, n: slot, name: vp.name, gameId: vp.gameId, card: vp.card });
       vps.push(vp); ok++; times.push(performance.now() - s);
     } catch (e) { err++; firstErr = firstErr || (e.code || e.message); }
@@ -404,20 +403,19 @@ function startSim(vps, epoch, header) {
     if (G.epoch !== sim.epoch) return stopSim(false);
     const size = boardSize(G);
     const tl = timeline(G, B.now());
-    const drawnIdx = new Map(G.order.map((id, i) => [id, i]));
     const t = Date.now();
     for (const vp of sim.vps) {
-      if (vp.gameId !== G.gameId) { // nowa gra: nowa plansza
-        vp.gameId = G.gameId; vp.card = makeCard(G.order, size); vp.marks = {}; vp.seen = {}; vp.claimed = false;
+      if (keyGame(vp.gameId) !== G.gameId) { // nowa gra: nowa plansza
+        vp.gameId = cardKey(G, tl.index); vp.card = makeCard(G.order, size); vp.marks = {}; vp.seen = {}; vp.claimed = false;
         vp.react = vp.card.map(() => 1500 + Math.random() * 6500); vp.miss = vp.card.map(() => Math.random() < 0.08);
         vp.vc.savePlayer(vp.token, { gameId: vp.gameId, card: vp.card }).catch(() => {});
         continue;
       }
       if (G.status !== 'running' && G.status !== 'paused') continue;
+      const drawn = drawnSet(G, tl, keyFrom(vp.gameId));
       vp.card.forEach((id, cell) => {
         if (vp.marks[cell] || vp.miss[cell]) return;
-        const pos = drawnIdx.get(id);
-        if (pos == null || pos > tl.index) return;
+        if (!drawn.has(id)) return;
         if (!vp.seen[cell]) vp.seen[cell] = t;
         if (t - vp.seen[cell] >= vp.react[cell]) { vp.marks[cell] = { valid: true }; sim.marked++; }
       });
@@ -425,7 +423,7 @@ function startSim(vps, epoch, header) {
         const line = findLine(vp.marks, size);
         if (line) {
           vp.claimed = true; sim.claims++;
-          vp.vc.sendClaim({ token: vp.token, pub: vp.pub, gameId: G.gameId, n: vp.n, name: vp.name, line, ids: line.map((c) => vp.card[c]) }).catch(() => { vp.claimed = false; sim.claims--; });
+          vp.vc.sendClaim({ token: vp.token, pub: vp.pub, gameId: vp.gameId, n: vp.n, name: vp.name, line, ids: line.map((c) => vp.card[c]) }).catch(() => { vp.claimed = false; sim.claims--; });
         }
       }
     }
@@ -469,7 +467,7 @@ $('repDl').onclick = async () => {
       const tl = timeline(G, B.now());
       rounds.push({ gameId: G.gameId, startedAt: G.startedAt, endedAt: G.endedAt || 0, finished: G.status === 'finished', current: true,
         size: boardSize(G), intervalMs: G.intervalMs, players: parseInt($('sPlayers').textContent, 10) || null, poolSize: G.order.length,
-        drawn: G.order.slice(0, Math.max(0, tl.index + 1)).map((id) => ({ id, label: '' })), winners: G.winners });
+        drawn: Array.from({ length: Math.min(2000, Math.max(0, tl.index + 1)) }, (_, j) => ({ id: picAt(G, Math.max(0, tl.index - 1999) + j), label: '' })), winners: G.winners });
     }
     const players = await B.loadPlayers(G.epoch);
     const st = (r) => (r.current && !r.finished ? L2('w trakcie', 'in progress') : r.finished ? L2('zakończona', 'finished') : L2('przerwana', 'interrupted'));
